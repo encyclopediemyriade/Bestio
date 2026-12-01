@@ -1,0 +1,384 @@
+/* Bestio · page jouable (étape 3) */
+
+:root {
+  --fond: #EEF0EA;
+  --surface: #FFFFFF;
+  --surface-2: #F6F7F3;
+  --encre: #17201B;
+  --encre-douce: #56615A;
+  --trait: #D9DDD3;
+  --vert: #1F6B45;
+  --vert-clair: #E1EDE5;
+  --sur-vert: #FFFFFF;
+  --dore: #B8860B;
+  --dore-fond: #FBF3DC;
+  --rouge: #A8432F;
+  --ombre: 0 1px 2px rgba(23, 32, 27, .06), 0 6px 18px rgba(23, 32, 27, .08);
+  --ombre-haute: 0 10px 30px rgba(23, 32, 27, .18);
+  --rare: #3A7BD5;
+  --epique: #8A4FD6;
+  --legendaire: #D6A028;
+  --sil: brightness(0) opacity(.22);
+  --titre-rare: #2F68BC; --titre-epique: #7440BF; --titre-legendaire: #B8860B; --rayons: .30;
+  --titre: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --texte: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --rayon: 18px;
+  color-scheme: light;
+}
+
+[data-theme="fonce"] {
+  --fond: #12181A;
+  --surface: #1C2427;
+  --surface-2: #232D30;
+  --encre: #E8ECE6;
+  --encre-douce: #9AA6A0;
+  --trait: #2F3A3D;
+  --vert: #3FA171;
+  --vert-clair: #1E3A2D;
+  --sur-vert: #0E1513;
+  --dore: #E2B64A;
+  --dore-fond: #3A3220;
+  --rouge: #E07A62;
+  --ombre: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 18px rgba(0, 0, 0, .3);
+  --ombre-haute: 0 10px 30px rgba(0, 0, 0, .5);
+  --sil: brightness(0) invert(1) opacity(.2);
+  --titre-rare: #8FB8F0; --titre-epique: #C9A6F5; --titre-legendaire: #FFD66B; --rayons: .28;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--fond);
+  color: var(--encre);
+  font-family: var(--texte);
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+img { display: block; }
+.ico { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ico.petit { width: 16px; height: 16px; }
+
+#app { max-width: 480px; margin: 0 auto; min-height: 100vh; padding: 0 16px 40px; }
+
+/* ---------- En-tête ---------- */
+.entete { display: flex; align-items: center; justify-content: space-between; padding: 14px 0 10px; position: sticky; top: 0; background: var(--fond); z-index: 5; }
+.logo { background: none; border: 0; padding: 0; display: flex; align-items: baseline; gap: 8px; }
+.logo-nom { font-family: var(--titre); font-weight: 800; font-size: 26px; letter-spacing: -.02em; color: var(--vert); }
+.entete-droite { display: flex; align-items: center; gap: 6px; }
+.points-total { font-weight: 700; font-size: 14px; padding: 6px 10px; border-radius: 999px; background: var(--surface); box-shadow: var(--ombre); margin-right: 4px; font-variant-numeric: tabular-nums; }
+.btn-icone { width: 40px; height: 40px; border-radius: 12px; border: 0; background: var(--surface); box-shadow: var(--ombre); display: grid; place-items: center; position: relative; }
+.btn-icone:active { transform: scale(.96); }
+.btn-icone .pastille-nb { position: absolute; top: -4px; right: -4px; background: var(--vert); color: var(--sur-vert); font-size: 10px; font-weight: 700; border-radius: 999px; padding: 1px 5px; }
+
+/* ---------- Boutons ---------- */
+.btn { border: 0; border-radius: 14px; padding: 14px 18px; font-weight: 600; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .12s, box-shadow .2s, background .2s; }
+.btn:active:not(:disabled) { transform: scale(.98); }
+.btn-plein { background: var(--vert); color: var(--sur-vert); box-shadow: 0 4px 14px rgba(31, 107, 69, .28); }
+.btn-doux { background: var(--surface); color: var(--encre); box-shadow: var(--ombre); }
+.btn-lien { background: none; color: var(--vert); padding: 10px; font-weight: 600; }
+.btn:disabled { opacity: .45; box-shadow: none; }
+.rangee-btn { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pile-btn { display: grid; gap: 10px; }
+
+/* ---------- Le mystère ---------- */
+.mystere-haut { display: flex; justify-content: flex-end; align-items: baseline; margin: 6px 0 6px; }
+.depart { display: inline-flex; align-items: center; gap: 8px; font-family: var(--titre); font-weight: 700; font-size: 17px; color: var(--encre); background: var(--surface); border-radius: 999px; padding: 6px 14px 6px 10px; box-shadow: var(--ombre); margin-bottom: 12px; }
+.depart-pastille { width: 12px; height: 12px; border-radius: 50%; background: var(--g); }
+.mystere-titre { font-family: var(--titre); font-weight: 700; font-size: 22px; margin: 0; }
+.mystere-compte { font-size: 14px; color: var(--encre-douce); font-weight: 600; font-variant-numeric: tabular-nums; }
+.points-jeu { font-size: 13px; color: var(--encre-douce); margin-bottom: 12px; }
+.points-jeu b { color: var(--encre); }
+
+.progression { display: flex; gap: 6px; margin-bottom: 14px; }
+.point { flex: 1; height: 6px; border-radius: 3px; background: var(--trait); transition: background .3s; }
+.point.lu { background: var(--vert); }
+.point.fait { background: color-mix(in srgb, var(--dore) 35%, var(--trait)); }
+.point.fait.lu { background: var(--dore); }
+.point.vue { outline: 2px solid var(--encre); outline-offset: 2px; }
+
+.carte-indice { background: var(--surface); border-radius: 22px; box-shadow: var(--ombre); padding: 22px 20px 24px; min-height: 230px; display: flex; flex-direction: column; animation: entree .35s ease-out; }
+@keyframes entree { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+.carte-indice .tete { display: flex; align-items: center; gap: 10px; color: var(--vert); margin-bottom: 14px; }
+.carte-indice .tete .rond { width: 40px; height: 40px; border-radius: 12px; background: var(--vert-clair); display: grid; place-items: center; }
+.carte-indice .tete .nom { font-family: var(--titre); font-weight: 700; font-size: 20px; color: var(--encre); }
+.carte-indice .tete .num { margin-left: auto; font-size: 13px; color: var(--encre-douce); font-weight: 600; }
+.carte-indice .texte { font-size: 20px; line-height: 1.45; margin: 0; }
+.carte-indice.fait { background: var(--dore-fond); box-shadow: var(--ombre), inset 0 0 0 1.5px color-mix(in srgb, var(--dore) 55%, transparent); }
+.carte-indice.fait .tete, .carte-indice.fait .tete .nom { color: var(--dore); }
+.carte-indice.fait .tete .rond { background: color-mix(in srgb, var(--dore) 18%, transparent); }
+.carte-indice.fait .texte { font-size: 18px; }
+.carte-indice.photo { padding: 16px; }
+.cadre-photo { position: relative; border-radius: 14px; overflow: hidden; aspect-ratio: 4 / 3; background: var(--surface-2); }
+.cadre-photo img { width: 100%; height: 100%; object-fit: cover; transition: filter .9s ease, transform .9s ease; }
+.cadre-photo img.floue { filter: blur(22px) saturate(.8); transform: scale(1.15); }
+.cadre-photo .mention { position: absolute; left: 10px; bottom: 10px; background: rgba(0, 0, 0, .55); color: #fff; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 999px; }
+.credit { font-size: 11px; color: var(--encre-douce); margin-top: 8px; }
+
+.etiquettes { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 16px; min-height: 32px; }
+.etiquette { border: 1px solid var(--trait); background: var(--surface); border-radius: 999px; padding: 5px 11px 5px 8px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; color: var(--encre-douce); }
+.etiquette.active { background: var(--vert); border-color: var(--vert); color: var(--sur-vert); }
+.etiquette.fait { border-color: color-mix(in srgb, var(--dore) 50%, transparent); color: var(--dore); }
+.etiquette.fait.active { background: var(--dore); color: #fff; border-color: var(--dore); }
+.aide-revoir { font-size: 12px; color: var(--encre-douce); margin: -8px 0 12px; }
+
+/* ---------- Feuilles (répondre, options) ---------- */
+.voile { position: fixed; inset: 0; background: rgba(10, 16, 13, .45); z-index: 20; animation: fondu .2s; }
+@keyframes fondu { from { opacity: 0; } }
+.feuille { position: fixed; left: 50%; bottom: 0; width: 100%; max-width: 480px; transform: translate(-50%, 105%); background: var(--surface); border-radius: 24px 24px 0 0; box-shadow: var(--ombre-haute); z-index: 21; padding: 10px 18px calc(22px + env(safe-area-inset-bottom)); transition: transform .32s cubic-bezier(.2, .9, .3, 1), visibility 0s linear .32s; visibility: hidden; max-height: 92vh; overflow-y: auto; }
+.feuille.ouverte { transform: translate(-50%, 0); visibility: visible; transition: transform .32s cubic-bezier(.2, .9, .3, 1); }
+.poignee { width: 42px; height: 5px; border-radius: 3px; background: var(--trait); margin: 0 auto 14px; }
+.feuille h2 { font-family: var(--titre); font-size: 22px; margin: 0 0 4px; }
+.feuille .sous { color: var(--encre-douce); font-size: 14px; margin: 0 0 16px; }
+.modes { display: grid; gap: 10px; margin-bottom: 14px; }
+.mode { display: flex; align-items: center; gap: 14px; text-align: left; border: 1.5px solid var(--trait); background: var(--surface-2); border-radius: 16px; padding: 14px 16px; transition: border-color .15s, transform .12s; }
+.mode:hover { border-color: var(--vert); }
+.mode:active { transform: scale(.99); }
+.mode .m-nom { font-family: var(--titre); font-weight: 700; font-size: 18px; }
+.mode .m-desc { font-size: 13px; color: var(--encre-douce); }
+.mode .m-pts { margin-left: auto; text-align: right; font-weight: 700; font-size: 18px; color: var(--vert); white-space: nowrap; }
+.mode .m-pts small { display: block; font-size: 11px; font-weight: 600; color: var(--encre-douce); }
+.rappel { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--encre-douce); background: var(--surface-2); border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; }
+.choix { display: grid; gap: 10px; margin-bottom: 14px; }
+.choix.carre { grid-template-columns: 1fr 1fr; }
+.choix button { border: 1.5px solid var(--trait); background: var(--surface-2); border-radius: 14px; padding: 16px 12px; font-weight: 600; font-size: 16px; min-height: 62px; }
+.choix button:hover { border-color: var(--vert); }
+.champ { width: 100%; font: inherit; font-size: 18px; padding: 14px 16px; border-radius: 14px; border: 1.5px solid var(--trait); background: var(--surface-2); color: var(--encre); margin-bottom: 12px; outline: none; }
+.champ:focus { border-color: var(--vert); }
+.mode-choisi { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 700; color: var(--vert); background: var(--vert-clair); padding: 4px 10px; border-radius: 999px; margin-bottom: 10px; }
+
+/* ---------- Fin du mystère ---------- */
+.fin-tete { text-align: center; margin: 8px 0 16px; }
+.fin-tete h2 { font-family: var(--titre); font-size: 28px; margin: 0; }
+.fin-tete p { margin: 6px 0 0; color: var(--encre-douce); }
+.fin-tete .reponse { color: var(--encre); font-size: 18px; }
+.gain { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 14px 0 6px; }
+.gain .bulle { background: var(--vert-clair); color: var(--vert); font-weight: 700; padding: 6px 12px; border-radius: 999px; font-size: 14px; }
+.section-titre { font-family: var(--titre); font-weight: 700; font-size: 18px; margin: 24px 0 10px; display: flex; align-items: center; gap: 8px; }
+.liste-indices { display: grid; gap: 8px; }
+.mini-indice { background: var(--surface); border-radius: 14px; padding: 12px 14px; box-shadow: var(--ombre); }
+.mini-indice .t { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--vert); margin-bottom: 3px; }
+.mini-indice.fait { background: var(--dore-fond); }
+.mini-indice.fait .t { color: var(--dore); }
+.mini-indice.signe { box-shadow: var(--ombre), inset 0 0 0 2px var(--vert); }
+.mini-indice p { margin: 0; }
+.rien { color: var(--encre-douce); font-size: 14px; }
+.photo-fin { border-radius: 18px; overflow: hidden; box-shadow: var(--ombre); aspect-ratio: 4 / 3; background: var(--surface-2); }
+.photo-fin img { width: 100%; height: 100%; object-fit: cover; }
+.actions-fin { margin-top: 24px; }
+
+/* ---------- La carte d'espèce (A2 · bandeau + cadre) ---------- */
+.carte-espece { --cadre: #FFFFFF; position: relative; width: 100%; max-width: 300px; margin: 0 auto; border-radius: 20px; background: var(--cadre); padding: 7px; box-shadow: var(--ombre-haute); }
+[data-theme="fonce"] .carte-espece.commun { --cadre: #E9ECE6; }
+.carte-espece .dedans { background: #FFFFFF; color: #17201B; border-radius: 14px; overflow: hidden; position: relative; }
+.carte-espece .bandeau { background: var(--g); color: #fff; display: flex; justify-content: space-between; align-items: center; padding: 7px 12px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.carte-espece .bandeau .numero { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.carte-espece .ph { aspect-ratio: 4 / 3; background: #E4E7E0; }
+.carte-espece .ph img { width: 100%; height: 100%; object-fit: cover; }
+.carte-espece .infos { padding: 10px 12px 12px; }
+.carte-espece .nom { font-family: var(--titre); font-weight: 800; font-size: 21px; line-height: 1.1; margin: 0; }
+.carte-espece .sci { font-style: italic; font-size: 13px; color: #56615A; margin: 2px 0 8px; }
+.carte-espece .reperes { display: flex; flex-wrap: wrap; gap: 5px; }
+.carte-espece .reperes span { font-size: 11.5px; background: #EEF0EA; border-radius: 999px; padding: 3px 9px; line-height: 1.3; }
+.carte-espece .credit-carte { font-size: 9.5px; color: #7A847D; padding: 0 12px 9px; }
+.carte-espece .badge { position: absolute; top: 40px; right: 10px; display: inline-flex; align-items: center; gap: 4px; background: var(--cadre); color: #fff; font-size: 11px; font-weight: 800; padding: 4px 9px 4px 7px; border-radius: 999px; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); z-index: 2; letter-spacing: .03em; }
+.carte-espece .badge .ico { width: 13px; height: 13px; fill: #fff; stroke: none; }
+.carte-espece.commun { box-shadow: var(--ombre-haute), inset 0 0 0 1px #D9DDD3; }
+.carte-espece.rare { --cadre: var(--rare); }
+.carte-espece.epique { --cadre: var(--epique); animation: pulse-violet 2.2s ease-in-out infinite; }
+.carte-espece.legendaire { --cadre: var(--legendaire); animation: pulse-dore 2s ease-in-out infinite; }
+.carte-espece.legendaire .dedans::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, rgba(255, 240, 190, .55) 50%, transparent 65%); background-size: 260% 100%; animation: reflet 3.2s ease-in-out infinite; pointer-events: none; mix-blend-mode: screen; }
+@keyframes pulse-violet { 50% { box-shadow: 0 0 0 4px rgba(138, 79, 214, .25), 0 10px 34px rgba(138, 79, 214, .45); } }
+@keyframes pulse-dore { 50% { box-shadow: 0 0 0 5px rgba(214, 160, 40, .28), 0 10px 40px rgba(214, 160, 40, .6); } }
+@keyframes reflet { 0% { background-position: 130% 0; } 60%, 100% { background-position: -130% 0; } }
+
+/* Dos de la carte (Ma trace) et dos de découverte */
+.retournable { perspective: 1200px; max-width: 300px; margin: 0 auto; }
+.retournable .faces { position: relative; transition: transform .6s cubic-bezier(.3, .8, .3, 1); transform-style: preserve-3d; }
+.retournable.retournee .faces { transform: rotateY(180deg); }
+.retournable .face-avant, .retournable .face-arriere { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.retournable .face-arriere { position: absolute; inset: 0; transform: rotateY(180deg); }
+.dos-trace { height: 100%; border-radius: 20px; padding: 7px; background: var(--cadre, #fff); box-shadow: var(--ombre-haute); }
+.dos-trace .dedans { height: 100%; background: #FFFFFF; color: #17201B; border-radius: 14px; padding: 18px 16px; display: flex; flex-direction: column; gap: 10px; }
+.dos-trace h3 { font-family: var(--titre); font-size: 20px; margin: 0 0 4px; }
+.dos-trace .ligne { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; border-bottom: 1px dashed #D9DDD3; padding-bottom: 8px; }
+.dos-trace .ligne span:first-child { color: #56615A; }
+.dos-trace .ligne span:last-child { font-weight: 600; text-align: right; }
+.dos-trace .fait-carte { font-size: 13px; background: #FBF3DC; border-radius: 10px; padding: 10px 12px; margin-top: auto; }
+
+/* ---------- Le carnet ---------- */
+.carnet-tete { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 0 4px; }
+.carnet-tete h2 { font-family: var(--titre); font-size: 24px; margin: 0; }
+.carnet-compte { font-weight: 700; color: var(--vert); }
+.carnet-raretes { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--encre-douce); margin: 4px 0 14px; }
+.carnet-raretes span { display: inline-flex; align-items: center; gap: 5px; }
+.carnet-raretes i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.barre { height: 6px; background: var(--trait); border-radius: 3px; overflow: hidden; margin-bottom: 14px; }
+.barre div { height: 100%; background: var(--vert); border-radius: 3px; }
+.grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.case { position: relative; border: 0; padding: 0; background: var(--surface); border-radius: 14px; box-shadow: var(--ombre); aspect-ratio: 3 / 4; overflow: hidden; display: flex; flex-direction: column; transition: transform .15s; }
+.case:hover { transform: translateY(-2px); }
+.case .num { position: absolute; top: 6px; left: 8px; font-size: 11px; font-weight: 700; color: var(--encre-douce); font-variant-numeric: tabular-nums; z-index: 1; }
+.case .sil { flex: 1; display: grid; place-items: center; padding: 18px 12px 12px; }
+.case .sil img { max-width: 100%; max-height: 100%; filter: var(--sil); }
+.case.vue .sil img { filter: var(--sil) drop-shadow(0 0 0 transparent); opacity: .9; }
+.case .oeil { position: absolute; bottom: 6px; right: 7px; color: var(--encre-douce); display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 600; }
+.case.trouvee { padding: 4px; background: #fff; }
+.case.trouvee.rare { background: var(--rare); }
+.case.trouvee.epique { background: var(--epique); }
+.case.trouvee.legendaire { background: var(--legendaire); }
+.case.trouvee .ph { flex: 1; border-radius: 10px 10px 0 0; overflow: hidden; background: #E4E7E0; }
+.case.trouvee .ph img { width: 100%; height: 100%; object-fit: cover; }
+.case.trouvee .nm { background: #fff; color: #17201B; font-size: 11.5px; font-weight: 600; line-height: 1.2; padding: 6px 6px 7px; border-radius: 0 0 10px 10px; text-align: center; min-height: 36px; display: grid; place-items: center; }
+.case.trouvee .num { color: #fff; background: rgba(0, 0, 0, .45); border-radius: 999px; padding: 1px 6px; top: 8px; left: 8px; }
+.case .nouveau { position: absolute; bottom: 44px; left: 50%; transform: translateX(-50%); background: var(--vert); color: #fff; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; z-index: 2; text-transform: uppercase; letter-spacing: .05em; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); }
+
+/* ---------- Fenêtre (carte du carnet) ---------- */
+.fenetre { position: fixed; inset: 0; z-index: 30; background: rgba(10, 16, 13, .6); display: flex; align-items: center; justify-content: center; padding: 20px; animation: fondu .2s; overflow-y: auto; }
+.fenetre-dedans { width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 14px; align-items: center; }
+.fenetre .btn { width: 100%; max-width: 300px; }
+.fenetre .note-vue { background: var(--surface); border-radius: 20px; padding: 22px; text-align: center; box-shadow: var(--ombre-haute); width: 100%; max-width: 300px; }
+.fenetre .note-vue img { max-width: 160px; max-height: 120px; margin: 0 auto 12px; filter: var(--sil); }
+
+/* ---------- Options ---------- */
+.option { margin-bottom: 18px; }
+.option-nom { font-weight: 700; margin-bottom: 8px; }
+.segment { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-2); border-radius: 14px; padding: 4px; gap: 4px; }
+.segment button { border: 0; background: none; border-radius: 10px; padding: 11px; font-weight: 600; color: var(--encre-douce); }
+.segment button.actif { background: var(--surface); color: var(--encre); box-shadow: var(--ombre); }
+.petit-texte { font-size: 12px; color: var(--encre-douce); }
+.btn-danger { background: none; border: 1.5px solid var(--trait); color: var(--rouge); width: 100%; }
+.btn-danger.armee { background: var(--rouge); color: #fff; border-color: var(--rouge); }
+
+/* ---------- Moment de découverte ---------- */
+.decouverte { position: fixed; inset: 0; z-index: 40; background: var(--fond); display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; color: var(--encre); user-select: none; }
+body.en-decouverte .entete { position: fixed; top: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; padding-left: 16px; padding-right: 16px; z-index: 41; pointer-events: none; }
+.decouverte .scene { position: relative; width: 260px; max-width: 72vw; aspect-ratio: 300 / 430; display: grid; place-items: center; }
+.decouverte .scene > .carte-espece, .decouverte .dos { position: absolute; inset: 0; max-width: none; }
+.decouverte .scene > .carte-espece { display: none; }
+.decouverte .dos { border-radius: 20px; padding: 7px; background: #F3F1E8; box-shadow: var(--ombre-haute); will-change: transform; }
+.decouverte .dos .dedans { height: 100%; border-radius: 14px; background: repeating-linear-gradient(45deg, #1F6B45 0 10px, #24774D 10px 20px); display: grid; place-items: center; }
+.decouverte .dos .medaillon { width: 120px; height: 120px; border-radius: 50%; background: #F3F1E8; color: #1F6B45; display: grid; place-items: center; font-family: var(--titre); font-weight: 800; font-size: 64px; box-shadow: 0 0 0 6px rgba(243, 241, 232, .35); }
+.decouverte .dos .marque { position: absolute; bottom: 22px; left: 0; right: 0; text-align: center; font-family: var(--titre); font-weight: 800; color: #F3F1E8; letter-spacing: .04em; font-size: 18px; }
+.decouverte.ouverte .dos { display: none; }
+.decouverte.ouverte .scene > .carte-espece { display: block; animation: paf .32s cubic-bezier(.2, 1.6, .4, 1); }
+/* Version téléphone (29/11/2026) : une carte retournée plus haute que prévu (3 longs repères) agrandit la scène
+   au lieu de déborder sous le « +1 ». */
+.decouverte.ouverte .scene { aspect-ratio: auto; min-height: calc(min(260px, 72vw) * 430 / 300); }
+.decouverte.ouverte .scene > .carte-espece { position: relative; inset: auto; width: 100%; }
+@keyframes paf { 0% { transform: scale(.55) rotateY(80deg); filter: brightness(2.2); } 60% { transform: scale(1.12) rotateY(0); filter: brightness(1.3); } 100% { transform: scale(1); filter: none; } }
+.decouverte .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.decouverte .titre-fete { font-family: var(--titre); font-weight: 800; font-size: 34px; margin-top: 26px; min-height: 44px; letter-spacing: -.01em; opacity: 0; transform: scale(.6); transition: opacity .25s, transform .35s cubic-bezier(.2, 1.6, .4, 1); text-align: center; }
+.decouverte .titre-fete.vu { opacity: 1; transform: scale(1); }
+.decouverte .titre-fete.commun { color: var(--vert); }
+.decouverte .titre-fete.rare { color: var(--titre-rare); }
+.decouverte .titre-fete.epique { color: var(--titre-epique); }
+.decouverte .titre-fete.legendaire { color: var(--titre-legendaire); font-size: 38px; }
+.decouverte .aide { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 13px; color: var(--encre-douce); }
+.decouverte .continuer { margin-top: 18px; opacity: 0; pointer-events: none; transition: opacity .3s; }
+.decouverte .continuer.vu { opacity: 1; pointer-events: auto; }
+.decouverte .rayons { position: absolute; width: 900px; height: 900px; left: 50%; top: 50%; margin: -450px 0 0 -450px; background: repeating-conic-gradient(from 0deg, rgba(214, 160, 40, var(--rayons)) 0 7deg, transparent 7deg 22deg); border-radius: 50%; -webkit-mask: radial-gradient(circle, #000 0 30%, transparent 70%); mask: radial-gradient(circle, #000 0 30%, transparent 70%); animation: tourne 14s linear infinite; pointer-events: none; }
+@keyframes tourne { to { transform: rotate(360deg); } }
+.decouverte .lueur { position: absolute; width: 520px; height: 520px; left: 50%; top: 50%; margin: -260px 0 0 -260px; border-radius: 50%; pointer-events: none; }
+.particule { position: absolute; left: 50%; top: 50%; pointer-events: none; }
+.decouverte .tremble { animation: tremble .5s linear; }
+@keyframes tremble { 10%, 90% { transform: translate(-2px, 1px); } 20%, 80% { transform: translate(4px, -2px); } 30%, 50%, 70% { transform: translate(-6px, 3px); } 40%, 60% { transform: translate(6px, -3px); } }
+
+/* ---------- Divers ---------- */
+.vide-total { text-align: center; padding: 40px 10px; }
+.vide-total h2 { font-family: var(--titre); }
+@media (prefers-reduced-motion: reduce) {
+  .carte-espece.epique, .carte-espece.legendaire, .rayons { animation: none !important; }
+}
+@media (min-width: 700px) {
+  #app { padding-top: 10px; }
+}
+[hidden] { display: none !important; }
+.fenetre .btn-lien { color: #fff; }
+.a-gagner { display: flex; align-items: center; gap: 10px; background: var(--vert-clair); border-radius: 14px; padding: 10px 14px; margin-bottom: 14px; }
+.a-gagner-mode { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--sur-vert); background: var(--vert); border-radius: 999px; padding: 3px 9px; }
+.a-gagner-texte { font-size: 14px; color: var(--encre-douce); }
+.a-gagner-pts { margin-left: auto; font-family: var(--titre); font-weight: 800; font-size: 22px; color: var(--vert); white-space: nowrap; }
+.a-gagner-texte { white-space: nowrap; }   /* téléphone : « Si vous trouvez : » ne se coupe plus */
+@media (max-width: 350px) { .a-gagner-texte { display: none; } }
+.retour-fiche { padding: 6px 0; margin-bottom: 6px; }
+.fiche-tete { background: var(--surface); border-radius: 22px; box-shadow: var(--ombre); overflow: hidden; padding-bottom: 14px; }
+.fiche-photo { aspect-ratio: 4 / 3; background: var(--surface-2); }
+.fiche-photo img { width: 100%; height: 100%; object-fit: cover; }
+.fiche-bandeau { background: var(--g); color: #fff; display: flex; justify-content: space-between; padding: 7px 16px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.fiche-nom { font-family: var(--titre); font-weight: 800; font-size: 28px; margin: 12px 16px 0; line-height: 1.1; }
+.fiche-sci { font-style: italic; color: var(--encre-douce); margin: 3px 16px 10px; font-size: 14px; }
+.fiche-pastilles { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px; }
+.fiche-pastilles span { font-size: 12px; font-weight: 600; background: var(--surface-2); border-radius: 999px; padding: 4px 10px; }
+.pastille-rarete.rare { background: var(--rare) !important; color: #fff; }
+.pastille-rarete.epique { background: var(--epique) !important; color: #fff; }
+.pastille-rarete.legendaire { background: var(--legendaire) !important; color: #fff; }
+.fiche-bloc { background: var(--surface); border-radius: 16px; box-shadow: var(--ombre); padding: 6px 14px; }
+.f-ligne { display: flex; justify-content: space-between; gap: 14px; padding: 9px 0; border-bottom: 1px solid var(--trait); font-size: 14px; }
+.f-ligne:last-child { border-bottom: 0; }
+.f-ligne span:first-child { color: var(--encre-douce); flex: none; }
+.f-ligne span:last-child { text-align: right; font-weight: 500; }
+.reperes-fiche { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0; }
+.reperes-fiche span { font-size: 13px; background: var(--vert-clair); color: var(--encre); border-radius: 999px; padding: 4px 10px; }
+.fiche-texte { margin: 8px 0; font-size: 15px; }
+.credit a { color: inherit; }
+.vies-entete { border: 0; display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 14px; padding: 6px 10px; border-radius: 999px; background: var(--surface); box-shadow: var(--ombre); color: var(--encre); font-variant-numeric: tabular-nums; }
+.vies-entete .ico { color: var(--rouge); fill: var(--rouge); stroke: var(--rouge); }
+.vies-entete small { font-size: 10px; font-weight: 600; color: var(--encre-douce); margin-left: 2px; }
+.coeurs { display: flex; gap: 6px; justify-content: center; margin: 6px 0 12px; }
+.coeur .ico { width: 30px; height: 30px; color: var(--trait); }
+.coeur.plein .ico { color: var(--rouge); fill: var(--rouge); }
+.coeurs.grands .coeur .ico { width: 34px; height: 34px; }
+.sans-vie { text-align: center; padding: 30px 6px; }
+.sans-vie h2 { font-family: var(--titre); font-size: 26px; margin: 6px 0 4px; }
+.sans-vie p { color: var(--encre-douce); margin: 4px 0; }
+.compte { display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 15px; color: var(--encre); margin: 12px 0 18px; font-variant-numeric: tabular-nums; }
+.sans-vie .pile-btn, #vies .pile-btn { max-width: 340px; margin: 0 auto; }
+#vies h2 { text-align: center; }
+#vies .sous { text-align: center; }
+@media (max-width: 400px) { .points-total { padding: 6px 8px; margin-right: 0; } .entete-droite { gap: 5px; } }
+.version { cursor: pointer; user-select: none; -webkit-user-select: none; }
+.bulle-info { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); background: var(--encre); color: var(--fond); font-weight: 600; font-size: 14px; padding: 10px 16px; border-radius: 999px; z-index: 60; box-shadow: var(--ombre-haute); animation: fondu .2s; }
+/* « Bravo ! » avant la secousse (29/11/2026) */
+.decouverte .bravo { text-align: center; margin-bottom: 22px; animation: bravo-arrive .45s cubic-bezier(.2, 1.6, .4, 1) both; }
+.decouverte .bravo b { display: block; font-family: var(--titre); font-weight: 800; font-size: 36px; color: var(--vert); letter-spacing: -.01em; line-height: 1.1; }
+.decouverte .bravo span { display: block; font-size: 16px; color: var(--encre-douce); margin-top: 4px; }
+@keyframes bravo-arrive { from { opacity: 0; transform: scale(.5) translateY(10px); } to { opacity: 1; transform: none; } }
+.decouverte .dos { animation: carte-pose .5s .15s cubic-bezier(.2, .9, .3, 1.2) backwards; }
+@keyframes carte-pose { from { opacity: 0; transform: translateY(40px) scale(.85) rotate(-4deg); } to { opacity: 1; transform: none; } }
+.decouverte.ouverte .bravo { animation: none; opacity: .55; transform: scale(.85); transition: opacity .3s, transform .3s; }
+/* Points qui montent à l'ouverture de la carte (29/11/2026) */
+.points-total { position: relative; }
+.points-total.gagne { animation: points-bond .5s cubic-bezier(.2, 1.6, .4, 1); color: var(--vert); }
+@keyframes points-bond { 40% { transform: scale(1.25); } }
+.plus-points { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); font-weight: 800; color: var(--vert); font-size: 15px; pointer-events: none; animation: plus-monte 1.2s ease-out forwards; white-space: nowrap; }
+@keyframes plus-monte { 0% { opacity: 0; transform: translate(-50%, 6px); } 20% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -26px); } }
+
+/* ---------- Accueil : le menu (29/11/2026) ---------- */
+.accueil { text-align: center; padding: 18px 4px 10px; animation: entree .35s ease-out; }
+/* le « o » : un anneau à la hauteur des minuscules, deux petites oreilles, les yeux dorés dans le trou (logo « Version 1 », 29/11/2026) */
+.logo-o { height: 1.5ex; width: 1.2ex; vertical-align: -.03ex; margin-left: .02em; overflow: visible; fill: currentColor; display: inline-block; }
+.logo-o .anneau { fill: none; stroke: currentColor; stroke-width: 16; }
+.logo-o .yeux { fill: #D6A028; }
+.accueil-o { transform-origin: 50% 80%; animation: tete-frisson 5s ease-in-out infinite; }
+@keyframes tete-frisson { 0%, 84%, 100% { transform: rotate(0); } 87% { transform: rotate(-7deg); } 90% { transform: rotate(6deg); } 93% { transform: rotate(-4deg); } 96% { transform: rotate(2deg); } }
+.accueil-nom { font-family: var(--titre); font-weight: 800; font-size: 64px; margin-top: 18px !important; letter-spacing: -.03em; color: var(--vert); margin: 0; line-height: 1.05; }
+.accueil-sous { color: var(--encre-douce); margin: 4px 0 18px; font-size: 15px; }
+.accueil-vies { background: var(--surface); border: 0; border-radius: var(--rayon); box-shadow: var(--ombre); padding: 12px 16px 10px; width: 100%; max-width: 340px; margin: 0 auto 16px; display: block; }
+.accueil-vies .coeurs { margin: 0 0 4px; }
+.accueil-recharge { font-size: 13px; color: var(--encre-douce); font-variant-numeric: tabular-nums; }
+.accueil-menu { max-width: 340px; margin: 0 auto; }
+.accueil-jouer { flex-direction: column; gap: 2px; padding: 18px; font-size: 19px; font-family: var(--titre); font-weight: 700; }
+.accueil-jouer small { font-family: var(--texte); font-size: 12px; font-weight: 500; opacity: .85; }
+.accueil-carnet { justify-content: flex-start; gap: 12px; text-align: left; }
+.accueil-carnet-txt { flex: 1; display: grid; gap: 6px; }
+.accueil-carnet .barre { margin: 0; height: 5px; display: block; }
+.accueil-carnet .barre span { display: block; height: 100%; background: var(--vert); border-radius: 3px; }
+.accueil-carnet b { color: var(--vert); font-variant-numeric: tabular-nums; }
+
+/* Photo pas encore validée (espèces du monde, 01/12/2026) : la silhouette tient lieu de photo, entière et centrée */
+:is(.cadre-photo, .photo-fin, .ph, .fiche-photo) img[src$=".svg"] { object-fit: contain !important; padding: 6%; box-sizing: border-box; }

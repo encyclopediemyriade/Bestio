@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="clair">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bestio · Qui suis-je ?</title>
+<meta name="theme-color" content="#EEF0EA">
+<meta name="description" content="Une rencontre, une piste d’indices : qui suis-je ?">
+<!-- Installation sur l'écran d'accueil (utile en ligne ; sans effet quand on double-clique sur la page) -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icones/bestio.svg">
+<link rel="apple-touch-icon" href="icones/bestio_apple_180.png">
+<meta name="apple-mobile-web-app-title" content="Bestio">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=d4fe7286e3">
+<script>
+  // Le thème est posé avant l'affichage, pour éviter un éclair blanc en thème foncé.
+  try { if (localStorage.getItem('bestio-theme') === 'fonce') document.documentElement.dataset.theme = 'fonce'; } catch (e) {}
+</script>
+</head>
+<body>
+<div id="app">
+  <header class="entete">
+    <button class="logo" id="btn-accueil" aria-label="Accueil">
+      <span class="logo-nom" aria-label="Bestio">Besti<svg class="logo-o" viewBox="0 0 80 100" aria-hidden="true"><circle cx="21" cy="31" r="8"/><circle cx="59" cy="31" r="8"/><circle class="anneau" cx="40" cy="64.7" r="27.3"/><path class="yeux" d="M26.5 63 Q32 56.95 37.5 63 Q32 67.235 26.5 63Z M42.5 63 Q48 56.95 53.5 63 Q48 67.235 42.5 63Z"/></svg></span>
+    </button>
+    <div class="entete-droite">
+      <button class="vies-entete" id="btn-vies" aria-label="Vos vies"></button>
+      <span class="points-total" id="points-total" title="Vos points">0 pts</span>
+    </div>
+  </header>
+  <main id="ecran"></main>
+</div>
+
+<!-- Feuille qui monte du bas : répondre -->
+<div class="voile" id="voile-feuille" hidden></div>
+<section class="feuille" id="feuille" aria-hidden="true"></section>
+
+<!-- Feuille des options -->
+<div class="voile" id="voile-options" hidden></div>
+<section class="feuille" id="options" aria-hidden="true"></section>
+
+<!-- Feuille des vies -->
+<div class="voile" id="voile-vies" hidden></div>
+<section class="feuille" id="vies" aria-hidden="true"></section>
+
+<!-- Fenêtre d'une carte du carnet -->
+<div class="fenetre" id="fenetre" hidden></div>
+
+<!-- Moment de découverte -->
+<div class="decouverte" id="decouverte" hidden></div>
+
+<script src="donnees.js?v=e38f30556b"></script>
+<script src="jeu.js?v=01fb32b886"></script>
+<script>
+  // Jeu hors connexion : seulement sur le site en ligne (https), jamais en double-cliquant sur la page.
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    window.addEventListener('load', () => { navigator.serviceWorker.register('service-worker.js').catch(() => {}); });
+  }
+</script>
+</body>
+</html>
