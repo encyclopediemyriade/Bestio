@@ -12,14 +12,15 @@
   const MULTI = { duo: 1, carre: 2, cash: 3 };
   const NOM_MODE = { duo: 'Duo', carre: 'Carré', cash: 'Cash' };
   const ATTENTE_RATEE = 3;                            // une espèce ratée revient après 3 autres mystères
-  // Vies (29/11/2026) : chaque mystère commencé coûte une vie ; une vie revient tous les quarts d'heure.
-  const VIES_MAX = 5;                                 // réserve maximale
+  // Vies (29/11/2026, revu le 02/12/2026) : une rencontre ratée ou abandonnée coûte une vie ; trouver l'animal n'en coûte pas.
+  // Une vie revient tous les quarts d'heure. Il faut au moins une vie pour lancer une rencontre.
+  const VIES_MAX = 3;                                 // réserve maximale (5 jusqu'au 02/12/2026 : trouver ne coûte plus de vie)
   const RECHARGE_MIN = 15;                            // minutes pour regagner une vie
   const PRIX_VIE = 30;                                // points pour acheter une vie (jamais d'argent réel)
   // Tirage selon la rareté (29/11/2026) : une rare sort rarement. Poids d'une espèce dans le tirage :
   const POIDS_TIRAGE = { commun: 1, rare: 0.45, epique: 0.2, legendaire: 0.07 };
   const GARANTIE_RARE = 8;                            // au plus 8 mystères de suite sans Rare (ou mieux) : le 8e en sera une
-  const VERSION = '0.4 · 01/12/2026';                 // affichée dans les options ; 5 touchers rapides = vies illimitées (code de triche pour les essais)
+  const VERSION = '0.5 · 02/12/2026';                 // affichée dans les options ; 5 touchers rapides = vies illimitées (code de triche pour les essais)
                                                       // à changer avec : python Outils\changer_version.py 0.4
   const TERRITOIRE = 'des Alpes';                    // le lot 1 ; le mystère du jour par territoire viendra à l'étape 4
   const GROUPES = {
@@ -76,7 +77,7 @@
   function ico(nom, cls) { return '<svg class="ico ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICONES[nom] || ICONES.fait) + '</svg>'; }
 
   // ================= Sauvegarde (clés propres à Bestio) =================
-  const CLES = { carnet: 'bestio-carnet', points: 'bestio-points', theme: 'bestio-theme', partie: 'bestio-partie', attente: 'bestio-attente', compteur: 'bestio-compteur', nouveau: 'bestio-nouveau', dernier: 'bestio-dernier', vies: 'bestio-vies', illimite: 'bestio-illimite', sansRare: 'bestio-sans-rare' };
+  const CLES = { carnet: 'bestio-carnet', points: 'bestio-points', theme: 'bestio-theme', partie: 'bestio-partie', attente: 'bestio-attente', compteur: 'bestio-compteur', nouveau: 'bestio-nouveau', dernier: 'bestio-dernier', vies: 'bestio-vies', illimite: 'bestio-illimite', sansRare: 'bestio-sans-rare', lieux: 'bestio-lieux' };
   function lire(cle, defaut) { try { const v = localStorage.getItem(cle); return v === null ? defaut : JSON.parse(v); } catch (e) { return defaut; } }
   function ecrire(cle, val) { try { localStorage.setItem(cle, JSON.stringify(val)); } catch (e) { /* stockage indisponible : on joue sans sauvegarde */ } }
 
@@ -91,8 +92,10 @@
     dernier: lire(CLES.dernier, null),   // dernière espèce jouée
     vies: lire(CLES.vies, null),         // { n: vies en réserve, depuis: début de la recharge en cours (ms) }
     illimite: lire(CLES.illimite, false), // code de triche : vies illimitées
-    sansRare: lire(CLES.sansRare, 0)      // mystères tirés de suite sans Rare ou mieux
+    sansRare: lire(CLES.sansRare, 0),     // mystères tirés de suite sans Rare ou mieux
+    lieux: lire(CLES.lieux, [])           // filtre par lieux (options) : les lieux décochés ; vide = tous les lieux
   };
+  if (!Array.isArray(S.lieux)) S.lieux = [];
   if (!S.vies || typeof S.vies.n !== 'number') S.vies = { n: VIES_MAX, depuis: Date.now() };
   function sauver() { for (const k in CLES) ecrire(CLES[k], S[k]); }
 
@@ -196,8 +199,19 @@
   function pointsBase(lus) { return Math.max(1, POINTS_DEPART + 1 - lus); }
   function pointsPour(e, lus, mode) { return pointsBase(lus) * MULTI[mode]; }
 
+  // Filtre par lieux (02/12/2026, demandé par Aubin) : les rencontres sont tirées dans les lieux cochés dans les options.
+  // On retient les lieux décochés : un lieu ajouté plus tard est donc coché d'office.
+  function tousLesLieux() { return [...new Set(ESP.map((e) => e.territoire))]; }
+  function lieuxActifs() { const t = tousLesLieux().filter((x) => !S.lieux.includes(x)); return t.length ? t : tousLesLieux(); }
+  function nomLieu(t) { const n = t.replace(/^(des |du |de la |de l’|de l'|d’|d'|de )/, ''); return n.charAt(0).toUpperCase() + n.slice(1); }
+  function estTrouvee(e) { return !!S.carnet[e.id] && S.carnet[e.id].etat === 'trouve'; }
+
   function tirer() {
-    const pasTrouvees = ESP.filter((e) => !S.carnet[e.id] || S.carnet[e.id].etat !== 'trouve');
+    const actifs = lieuxActifs();
+    let pasTrouvees = ESP.filter((e) => !estTrouvee(e) && actifs.includes(e.territoire));
+    // Tout est trouvé dans les lieux cochés (choix C d'Aubin, 02/12/2026) : on tire ailleurs, sans message ;
+    // le lieu fini porte « Complet » dans les options.
+    if (!pasTrouvees.length) pasTrouvees = ESP.filter((e) => !estTrouvee(e));
     if (!pasTrouvees.length) return null;
     let choix = pasTrouvees.filter((e) => !(S.attente[e.id] > 0) && e.id !== S.dernier);
     if (!choix.length) choix = pasTrouvees.filter((e) => e.id !== S.dernier);
@@ -215,8 +229,8 @@
   }
 
   // « des Alpes et d’Afrique de l’Est » : les régions du carnet, dans l'ordre où elles arrivent
-  function territoiresDuCarnet() {
-    const t = [...new Set(ESP.map((e) => e.territoire))];
+  function territoiresDuCarnet(liste) {
+    const t = liste || tousLesLieux();
     return t.length > 1 ? t.slice(0, -1).join(', ') + ' et ' + t[t.length - 1] : (t[0] || TERRITOIRE);
   }
 
@@ -252,12 +266,14 @@
   }
   function prochaineVieMs() { return S.vies.n >= VIES_MAX ? 0 : Math.max(0, S.vies.depuis + RECHARGE_MS - Date.now()); }
   function chrono(ms) { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0') + ' s'; }
-  function utiliserVie() {
-    if (S.illimite) return true;
+  // Il faut une vie en réserve pour lancer une rencontre, mais elle n'est prise que si l'on rate ou abandonne.
+  function aUneVie() { if (S.illimite) return true; majVies(); return S.vies.n > 0; }
+  function perdreVie() {
+    if (S.illimite) return;
     majVies();
-    if (S.vies.n <= 0) return false;
-    if (S.vies.n >= VIES_MAX) S.vies.depuis = Date.now();     // la recharge démarre à la première vie utilisée
-    S.vies.n -= 1; sauver(); return true;
+    if (S.vies.n <= 0) return;
+    if (S.vies.n >= VIES_MAX) S.vies.depuis = Date.now();     // la recharge démarre à la première vie perdue
+    S.vies.n -= 1; sauver();
   }
   function acheterVie() {
     majVies();
@@ -293,7 +309,7 @@
       const plein = S.vies.n >= VIES_MAX, assez = S.points >= PRIX_VIE, aZero = S.vies.n === 0;
       f.innerHTML = '<div class="poignee"></div><h2>Vos vies</h2>' +
         '<div class="coeurs grands">' + htmlVies() + '</div>' +
-        '<p class="sous">Chaque rencontre commencée coûte une vie. Une vie revient tous les quarts d’heure, jusqu’à ' + VIES_MAX + '.</p>' +
+        '<p class="sous">Si vous trouvez l’animal, vous gardez votre vie. Une rencontre ratée ou abandonnée en coûte une. Une vie revient tous les quarts d’heure, jusqu’à ' + VIES_MAX + '.</p>' +
         (plein ? '<p class="compte">Réserve pleine.</p>' : '<p class="compte">' + ico('sablier', 'petit') + 'Prochaine vie dans <b id="compte-a-rebours">' + chrono(prochaineVieMs()) + '</b></p>') +
         '<div class="pile-btn">' + (aZero ? '<button class="btn btn-plein" id="btn-acheter-vie" ' + (assez ? '' : 'disabled') + '>Acheter une vie · ' + PRIX_VIE + ' pts</button>' : '') +
         '<p class="petit-texte" style="text-align:center;margin:0">' + (aZero ? (assez ? 'Vous avez ' + S.points + ' points.' : 'Il vous faut ' + PRIX_VIE + ' points (vous en avez ' + S.points + ').')
@@ -325,11 +341,12 @@
   function nouveauMystere() {
     const e = tirer();
     if (!e) { S.partie = null; sauver(); return afficherCarnetComplet(); }
-    if (!utiliserVie()) { S.partie = null; sauver(); majEntete(); return afficherSansVie(); }
+    if (!aUneVie()) { S.partie = null; sauver(); majEntete(); return afficherSansVie(); }
     S.sansRare = e.rarete === 'commun' ? S.sansRare + 1 : 0;
     majEntete();
     S.compteur += 1;
-    S.partie = { id: e.id, lus: 1, vue: 0, nette: false, numero: S.compteur, mode: null, choix: null };
+    // commence : faux tant que l'annonce (lieu et groupe, en pleine page) est à l'écran
+    S.partie = { id: e.id, lus: 1, vue: 0, nette: false, numero: S.compteur, mode: null, choix: null, commence: false };
     sauver();
     afficherMystere();
   }
@@ -354,6 +371,7 @@
       const avant = S.carnet[e.id];
       S.carnet[e.id] = { etat: 'vu', date: new Date().toISOString(), fois: ((avant && avant.fois) || 0) + 1 };
       S.attente[e.id] = ATTENTE_RATEE;
+      perdreVie();                               // seule une rencontre ratée (ou abandonnée) coûte une vie
     }
     S.partie = null;
     sauver();
@@ -392,9 +410,38 @@
   // ================= Écran : le mystère (1B) =================
   function libelleEtape(s) { return s.indice === 'fait' ? 'Fait étonnant' : s.nom; }
 
+  // L'annonce (02/12/2026, demandée par Aubin) : avant le premier indice, une pleine page dit le groupe et le lieu.
+  const ANNONCE_MS = 2800;                            // durée de l'annonce avant le premier indice
+  let minuteurAnnonce = 0;
+  function afficherAnnonce() {
+    const p = S.partie, e = PAR_ID[p.id], g = GROUPES[e.groupe] || {};
+    const n = nbIndices(e);
+    $('#ecran').innerHTML =
+      '<div class="annonce" style="--g:' + (g.couleur || '#56615A') + '">' +
+      '<p class="annonce-num">Rencontre n° ' + p.numero + '</p>' +
+      '<div class="annonce-rond"><span>?</span></div>' +
+      '<h2 class="annonce-groupe">' + esc(g.depart || 'Un animal') + '</h2>' +
+      '<p class="annonce-lieu">' + ico('ou') + esc(e.territoire) + '</p>' +
+      '<p class="annonce-aide">' + n + ' indices pour le reconnaître. Moins vous en lisez, plus vous gagnez de points.</p>' +
+      '<div class="annonce-attente" aria-hidden="true"><span style="animation-duration:' + ANNONCE_MS + 'ms"></span></div>' +
+      '<p class="annonce-passer">Touchez pour passer</p>' +
+      '</div>';
+    // L'annonce passe toute seule (02/12/2026, Aubin) ; un toucher la passe tout de suite.
+    const commencer = () => {
+      clearTimeout(minuteurAnnonce);
+      if (S.partie !== p || p.commence || !document.querySelector('.annonce')) return;
+      p.commence = true; sauver(); afficherMystere();
+    };
+    clearTimeout(minuteurAnnonce);
+    minuteurAnnonce = setTimeout(commencer, ANNONCE_MS);
+    document.querySelector('.annonce').onclick = commencer;
+    window.scrollTo({ top: 0 });
+  }
+
   function afficherMystere() {
     const p = S.partie; if (!p) return nouveauMystere();
     const e = PAR_ID[p.id]; if (!e) { S.partie = null; return nouveauMystere(); }
+    if (!p.commence) return afficherAnnonce();
     const total = e.piste.length, s = e.piste[p.vue];
     const restants = indicesRestants(e, p.lus);
     const derniere = p.lus >= total;
@@ -457,7 +504,7 @@
     });
   }
 
-  const RAPPEL = '<div class="rappel">' + ico('info', 'petit') + '<span>Un seul essai. Si vous vous trompez, l’espèce s’en va… mais elle reviendra plus tard.</span></div>';
+  const RAPPEL = '<div class="rappel">' + ico('info', 'petit') + '<span>Un seul essai. Si vous vous trompez, vous perdez une vie et l’espèce s’en va… mais elle reviendra plus tard.</span></div>';
 
   function ouvrirReponse() {
     const p = S.partie, e = PAR_ID[p.id];
@@ -544,7 +591,8 @@
     const e = PAR_ID[r.id];
     $('#ecran').innerHTML =
       '<div class="fin-tete"><h2>Pas cette fois</h2><p class="reponse">C’était ' + esc(avecArticle(e)) + '.</p>' +
-      '<p>' + (e.feminin ? 'Elle' : 'Il') + ' reviendra dans une prochaine rencontre.</p></div>' +
+      '<p>' + (e.feminin ? 'Elle' : 'Il') + ' reviendra dans une prochaine rencontre.</p>' +
+      (S.illimite ? '' : '<p class="vie-perdue">' + ico('coeur', 'petit') + 'Une vie en moins</p>') + '</div>' +
       '<div class="photo-fin"><img src="' + esc(e.photo) + '" alt="' + esc(e.nom) + '"></div>' +
       '<p class="credit">' + esc(e.nom) + (e.sci ? ' · <i>' + esc(e.sci) + '</i>' : '') + (e.credit ? ' · Photo : ' + esc(e.credit) : '') + '</p>' +
       blocApprendre(e, r.lus) +
@@ -759,7 +807,8 @@
     $('#ecran').innerHTML =
       '<div class="fin-tete"><h2>Trouvé !</h2><p class="reponse">C’était bien ' + esc(avecArticle(e)) + '.</p></div>' +
       htmlCarte(e) +
-      '<div class="gain"><span class="bulle">+' + r.points + ' pts</span><span class="bulle">' + NOM_MODE[r.mode] + ' · ' + pointsBase(r.lus) + ' × ' + MULTI[r.mode] + '</span><span class="bulle">' + c.indicesLus + ' indice' + (c.indicesLus > 1 ? 's' : '') + ' lu' + (c.indicesLus > 1 ? 's' : '') + '</span></div>' +
+      '<div class="gain"><span class="bulle">+' + r.points + ' pts</span><span class="bulle">' + NOM_MODE[r.mode] + ' · ' + pointsBase(r.lus) + ' × ' + MULTI[r.mode] + '</span><span class="bulle">' + c.indicesLus + ' indice' + (c.indicesLus > 1 ? 's' : '') + ' lu' + (c.indicesLus > 1 ? 's' : '') + '</span>' +
+      (S.illimite ? '' : '<span class="bulle vie-gardee">' + ico('coeur', 'petit') + 'Vie gardée</span>') + '</div>' +
       (fait ? '<div class="section-titre" style="color:var(--dore)">' + ico('fait') + 'Le fait étonnant que vous avez manqué</div><div class="liste-indices"><div class="mini-indice fait"><p>' + esc(fait) + '</p></div></div>' : '') +
       blocApprendre(e, r.lus, fait) +
       '<div class="actions-fin pile-btn"><button class="btn btn-plein" id="btn-suite">Rencontre suivante</button><button class="btn btn-doux" id="btn-voir-fiche">Voir sa fiche complète</button><button class="btn btn-lien" id="btn-voir-carnet">Voir le carnet</button><button class="btn btn-lien" id="btn-fin-accueil">Accueil</button></div>';
@@ -772,20 +821,22 @@
 
   // ================= Abandon (29/11/2026, règle d'Aubin) =================
   // Pas de reprise : une rencontre pas finie est abandonnée (retour à l'accueil, page fermée ou rechargée).
-  // La vie est déjà dépensée ; l'espèce n'est pas notée « vue » mais attend comme une ratée avant de revenir
-  // (sinon on pourrait lire ses indices, abandonner et la retrouver aussitôt).
+  // Abandonner coûte une vie (comme une rencontre ratée) ; l'espèce n'est pas notée « vue » mais attend comme
+  // une ratée avant de revenir (sinon on pourrait lire ses indices, abandonner et la retrouver aussitôt).
+  // Quitter pendant l'annonce, avant le premier indice, ne coûte rien.
   function abandonner() {
     const p = S.partie; if (!p) return;
     for (const k in S.attente) { S.attente[k] -= 1; if (S.attente[k] <= 0) delete S.attente[k]; }
     if (PAR_ID[p.id]) { S.attente[p.id] = ATTENTE_RATEE; S.dernier = p.id; }
+    if (p.commence) perdreVie();
     S.partie = null;
-    sauver();
+    sauver(); majEntete();
   }
   let abandonArme = 0;
   function versAccueil() {
     if (S.partie && document.querySelector('.carte-indice')) {
       // deux touchers pour abandonner, pour ne pas perdre une vie par mégarde
-      if (Date.now() - abandonArme > 3000) { abandonArme = Date.now(); return bulle('Touchez encore le logo pour abandonner cette rencontre'); }
+      if (Date.now() - abandonArme > 3000) { abandonArme = Date.now(); return bulle('Touchez encore le logo pour abandonner (une vie perdue)'); }
       abandonArme = 0;
     }
     abandonner();
@@ -799,10 +850,10 @@
     majVies();
     const nT = ESP.filter((e) => S.carnet[e.id] && S.carnet[e.id].etat === 'trouve').length;
     const plein = S.vies.n >= VIES_MAX;
-    const jouer = '<button class="btn btn-plein accueil-jouer" id="acc-jouer">Nouvelle rencontre<small>' + (S.illimite ? 'Vies illimitées' : S.vies.n ? 'Coûte une vie' : 'Plus de vie pour l’instant') + '</small></button>';
+    const jouer = '<button class="btn btn-plein accueil-jouer" id="acc-jouer">Nouvelle rencontre<small>' + (S.illimite ? 'Vies illimitées' : S.vies.n ? 'Trouvez l’animal pour garder votre vie' : 'Plus de vie pour l’instant') + '</small></button>';
     $('#ecran').innerHTML =
       '<div class="accueil">' +
-      '<h1 class="accueil-nom" aria-label="Bestio">Besti<svg class="logo-o accueil-o" viewBox="0 0 80 100" aria-hidden="true"><circle cx="21" cy="31" r="8"/><circle cx="59" cy="31" r="8"/><circle class="anneau" cx="40" cy="64.7" r="27.3"/><path class="yeux" d="M26.5 63 Q32 56.95 37.5 63 Q32 67.235 26.5 63Z M42.5 63 Q48 56.95 53.5 63 Q48 67.235 42.5 63Z"/></svg></h1><p class="accueil-sous">Les animaux ' + esc(territoiresDuCarnet()) + '</p>' +
+      '<h1 class="accueil-nom" aria-label="Bestio">Besti<svg class="logo-o accueil-o" viewBox="0 0 80 100" aria-hidden="true"><circle cx="21" cy="31" r="8"/><circle cx="59" cy="31" r="8"/><circle class="anneau" cx="40" cy="64.7" r="27.3"/><path class="yeux" d="M26.5 63 Q32 56.95 37.5 63 Q32 67.235 26.5 63Z M42.5 63 Q48 56.95 53.5 63 Q48 67.235 42.5 63Z"/></svg></h1><p class="accueil-sous">Les animaux ' + esc(territoiresDuCarnet(lieuxActifs())) + '</p>' +
       '<button class="accueil-vies" id="acc-vies"><span class="coeurs">' + htmlVies() + '</span>' +
       '<span class="accueil-recharge" id="acc-recharge">' + (S.illimite ? 'Vies illimitées' : plein ? 'Réserve pleine' : 'Prochaine vie dans <b id="compte-a-rebours">' + chrono(prochaineVieMs()) + '</b>') + '</span></button>' +
       '<div class="pile-btn accueil-menu">' + jouer +
@@ -955,8 +1006,13 @@
     const f = $('#options');
     let arme = false;
     const dessiner = () => {
+      const lieux = tousLesLieux(), actifs = lieuxActifs();
+      const blocLieux = lieux.length < 2 ? '' : '<div class="option"><div class="option-nom">Lieux des rencontres</div>' +
+        '<div class="lieux">' + lieux.map((t, i) => { const esp = ESP.filter((e) => e.territoire === t), nT = esp.filter(estTrouvee).length, complet = nT >= esp.length;
+          return '<button data-lieu="' + i + '" class="' + (actifs.includes(t) ? 'actif' : '') + (complet ? ' complet' : '') + '" aria-pressed="' + actifs.includes(t) + '"><span class="coche"></span><span class="lieu-nom">' + esc(nomLieu(t)) + '</span><small>' + (complet ? 'Complet · ' : '') + nT + ' / ' + esp.length + '</small></button>'; }).join('') + '</div>' +
+        '<p class="petit-texte" style="margin:8px 0 0">Les rencontres sont tirées dans les lieux cochés' + (S.partie ? ', à partir de la prochaine' : '') + '. Le carnet garde tous les lieux.</p></div>';
       f.innerHTML = '<div class="poignee"></div><h2>Options</h2><p class="sous">Réglages enregistrés sur cet appareil.</p>' +
-        '<div class="option"><div class="option-nom">Thème</div><div class="segment"><button data-theme="clair" class="' + (S.theme !== 'fonce' ? 'actif' : '') + '">Clair</button><button data-theme="fonce" class="' + (S.theme === 'fonce' ? 'actif' : '') + '">Foncé</button></div></div>' +
+        '<div class="option"><div class="option-nom">Thème</div><div class="segment"><button data-theme="clair" class="' + (S.theme !== 'fonce' ? 'actif' : '') + '">Clair</button><button data-theme="fonce" class="' + (S.theme === 'fonce' ? 'actif' : '') + '">Foncé</button></div></div>' + blocLieux +
         '<div class="option"><div class="option-nom">Ma partie</div><p class="petit-texte" style="margin:0 0 8px">' + Object.values(S.carnet).filter((c) => c.etat === 'trouve').length + ' carte(s) · ' + S.points + ' points · ' + S.compteur + ' rencontre(s) jouée(s)</p>' +
         '<button class="btn btn-danger ' + (arme ? 'armee' : '') + '" id="btn-effacer">' + (arme ? 'Toucher encore pour tout effacer' : 'Recommencer à zéro') + '</button></div>' +
         '<p class="petit-texte">Données : ' + esc(SOURCE) + '</p>' +
@@ -964,13 +1020,23 @@
         '<p class="petit-texte version" id="version">Bestio · version ' + VERSION + (S.illimite ? ' · vies illimitées' : '') + '</p>' +
         '<div class="pile-btn"><button class="btn btn-doux" id="btn-fermer-options">Fermer</button></div>';
       f.querySelectorAll('.segment button').forEach((b) => { b.onclick = () => { S.theme = b.dataset.theme; appliquerTheme(); sauver(); dessiner(); }; });
+      f.querySelectorAll('.lieux button').forEach((b) => {
+        b.onclick = () => {
+          const t = lieux[+b.dataset.lieu];
+          if (actifs.includes(t)) {
+            if (actifs.length < 2) return bulle('Gardez au moins un lieu');
+            S.lieux = S.lieux.concat([t]);
+          } else S.lieux = S.lieux.filter((x) => x !== t);
+          sauver(); dessiner();
+        };
+      });
       $('#btn-effacer').onclick = () => {
         if (!arme) { arme = true; return dessiner(); }
         S.carnet = {}; S.points = 0; S.partie = null; S.attente = {}; S.compteur = 0; S.nouveau = null; S.dernier = null; S.sansRare = 0;
         S.vies = { n: VIES_MAX, depuis: Date.now() };
         sauver(); majEntete(); fermerFeuille('options'); afficherAccueil();
       };
-      $('#btn-fermer-options').onclick = () => { fermerFeuille('options'); if (S.illimite && document.querySelector('.sans-vie')) nouveauMystere(); else if (document.querySelector('.accueil')) afficherAccueil(); };
+      $('#btn-fermer-options').onclick = fermerOptions;
       // Code de triche : 5 touchers rapides sur la version activent ou coupent les vies illimitées.
       $('#version').onclick = () => {
         const t = Date.now();
@@ -982,8 +1048,13 @@
         }
       };
     };
+    const fermerOptions = () => {
+      fermerFeuille('options');
+      if (S.illimite && document.querySelector('.sans-vie')) nouveauMystere();
+      else if (document.querySelector('.accueil')) afficherAccueil();
+    };
     dessiner();
-    $('#voile-options').onclick = () => fermerFeuille('options');
+    $('#voile-options').onclick = fermerOptions;
     ouvrirFeuille('options');
   }
 

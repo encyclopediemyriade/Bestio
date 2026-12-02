@@ -115,7 +115,8 @@ img { display: block; }
 .carte-indice.photo { padding: 16px; }
 .cadre-photo { position: relative; border-radius: 14px; overflow: hidden; aspect-ratio: 4 / 3; background: var(--surface-2); }
 .cadre-photo img { width: 100%; height: 100%; object-fit: cover; transition: filter .9s ease, transform .9s ease; }
-.cadre-photo img.floue { filter: blur(22px) saturate(.8); transform: scale(1.15); }
+/* flou allégé le 02/12/2026 (22px avant : on ne voyait que des taches) */
+.cadre-photo img.floue { filter: blur(7px) saturate(.8); transform: scale(1.15); }
 .cadre-photo .mention { position: absolute; left: 10px; bottom: 10px; background: rgba(0, 0, 0, .55); color: #fff; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 999px; }
 .credit { font-size: 11px; color: var(--encre-douce); margin-top: 8px; }
 
@@ -382,3 +383,38 @@ body.en-decouverte .entete { position: fixed; top: 0; left: 50%; transform: tran
 
 /* Photo pas encore validée (espèces du monde, 01/12/2026) : la silhouette tient lieu de photo, entière et centrée */
 :is(.cadre-photo, .photo-fin, .ph, .fiche-photo) img[src$=".svg"] { object-fit: contain !important; padding: 6%; box-sizing: border-box; }
+
+/* ===== L'annonce avant le premier indice (02/12/2026) : groupe et lieu en pleine page ===== */
+.annonce { min-height: calc(100vh - 140px); min-height: calc(100dvh - 140px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 10px 4px 20px; }
+.annonce > * { animation: entree .45s ease-out both; }
+.annonce-num { margin: 0 0 22px; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--encre-douce); }
+.annonce-rond { width: 132px; height: 132px; border-radius: 50%; background: var(--g); display: grid; place-items: center; box-shadow: 0 0 0 10px color-mix(in srgb, var(--g) 16%, transparent), var(--ombre-haute); animation: annonce-pose .55s cubic-bezier(.2, 1.4, .4, 1) both; }
+.annonce-rond span { font-family: var(--titre); font-weight: 800; font-size: 76px; line-height: 1; color: #fff; animation: annonce-balance 3.2s ease-in-out .6s infinite; }
+.annonce-groupe { font-family: var(--titre); font-weight: 800; font-size: 40px; line-height: 1.05; letter-spacing: -.02em; margin: 26px 0 8px; color: var(--encre); animation-delay: .15s; }
+.annonce-lieu { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-family: var(--titre); font-weight: 700; font-size: 22px; color: var(--g); animation-delay: .3s; }
+[data-theme="fonce"] .annonce-lieu { color: color-mix(in srgb, var(--g) 55%, #fff); }
+.annonce-lieu .ico { width: 22px; height: 22px; }
+.annonce-aide { max-width: 300px; margin: 22px auto 0; font-size: 14px; color: var(--encre-douce); animation-delay: .45s; }
+.annonce { cursor: pointer; }
+.annonce-attente { width: 120px; height: 4px; border-radius: 2px; background: var(--trait); margin-top: 30px; overflow: hidden; animation-delay: .6s; }
+.annonce-attente span { display: block; height: 100%; background: var(--g); transform-origin: left; animation: annonce-attente linear both; }
+.annonce-passer { margin: 12px 0 0; font-size: 12px; color: var(--encre-douce); opacity: .8; animation-delay: .6s; }
+@keyframes annonce-attente { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes annonce-pose { from { opacity: 0; transform: scale(.4) rotate(-12deg); } to { opacity: 1; transform: none; } }
+@keyframes annonce-balance { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
+@media (prefers-reduced-motion: reduce) { .annonce > *, .annonce-rond, .annonce-rond span { animation: none; } }
+
+/* ===== Vie gardée ou perdue en fin de rencontre (02/12/2026) ===== */
+.fin-tete .vie-perdue { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--rouge); background: color-mix(in srgb, var(--rouge) 12%, transparent); }
+.gain .bulle.vie-gardee { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ===== Options : filtre par lieux (02/12/2026) ===== */
+.lieux { display: grid; gap: 6px; }
+.lieux button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 1.5px solid var(--trait); background: none; border-radius: 12px; padding: 11px 12px; font-weight: 600; color: var(--encre-douce); }
+.lieux button .coche { flex: none; width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--trait); display: grid; place-items: center; }
+.lieux button .lieu-nom { flex: 1; }
+.lieux button small { font-weight: 500; font-size: 12px; font-variant-numeric: tabular-nums; }
+.lieux button.actif { border-color: var(--vert); background: var(--vert-clair); color: var(--encre); }
+.lieux button.actif .coche { background: var(--vert); border-color: var(--vert); }
+.lieux button.actif .coche::after { content: ""; width: 9px; height: 5px; border-left: 2px solid var(--sur-vert); border-bottom: 2px solid var(--sur-vert); transform: rotate(-45deg) translate(1px, -1px); }
+.lieux button.complet small { font-weight: 700; color: var(--vert); }

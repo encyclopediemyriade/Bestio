@@ -1,5 +1,5 @@
 // service-worker.js · Bestio hors connexion. Fabriqué par Outils/preparer_publication.py : ne pas le modifier à la main.
-// Version du jeu : 0.4 · 01/12/2026
+// Version du jeu : 0.5 · 02/12/2026
 //
 // Ce petit programme tourne en coulisse dans le navigateur du téléphone, une fois le jeu ouvert en ligne.
 //   1. La page (index.html) : le réseau d'abord, pour voir tout de suite une nouvelle version ; la copie gardée sinon.
@@ -8,7 +8,7 @@
 //      la première visite (environ 13 Mo), pour pouvoir jouer sans réseau.
 // Ses réserves s'appellent toutes « bestio-… » : il ne touche jamais à celles de Myriade (même adresse de base).
 
-const CACHE_JEU = "bestio-jeu-0b93ffa9f4";
+const CACHE_JEU = "bestio-jeu-51736a2323";
 const CACHE_MEDIAS = "bestio-medias";
 const ATTENTE_RESEAU = 2500;   // en millisecondes : au-delà, on montre la copie gardée
 
@@ -17,9 +17,9 @@ const ESSENTIEL = [
   "index.html",
   "credits.html",
   "manifest.webmanifest",
-  "style.css?v=d4fe7286e3",
+  "style.css?v=6f3f945fd0",
   "donnees.js?v=e38f30556b",
-  "jeu.js?v=01fb32b886",
+  "jeu.js?v=62b16a5a14",
   "icones/bestio.svg",
   "icones/bestio_192.png",
   "icones/bestio_512.png",
