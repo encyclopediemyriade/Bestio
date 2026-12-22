@@ -17,14 +17,14 @@
   const SUGGESTIONS_MAX = 6;                          // « Écrire » : noms proposés dès 3 lettres (même grand groupe, choix B du 30/11)
   const ATTENTE_RATEE = 3;                            // une espèce ratée revient après 3 autres mystères
   // Vies (29/11/2026, revu le 02/12/2026) : une rencontre ratée ou abandonnée coûte une vie ; trouver l'animal n'en coûte pas.
-  // Une vie revient tous les quarts d'heure. Il faut au moins une vie pour lancer une rencontre.
+  // Une vie revient toutes les 10 minutes (RECHARGE_MIN ; un quart d'heure jusqu'au 22/12/2026). Il faut au moins une vie pour lancer une rencontre.
   const VIES_MAX = 5;                                 // réserve maximale (3 du 02 au 22/12/2026)
-  const RECHARGE_MIN = 15;                            // minutes pour regagner une vie
+  const RECHARGE_MIN = 10;                            // minutes pour regagner une vie
   const PRIX_VIE = 30;                                // points pour acheter une vie (jamais d'argent réel)
   // Tirage selon la rareté (29/11/2026) : une rare sort rarement. Poids d'une espèce dans le tirage :
   const POIDS_TIRAGE = { commun: 1, rare: 0.45, epique: 0.2, legendaire: 0.07 };
   const GARANTIE_RARE = 8;                            // au plus 8 mystères de suite sans Rare (ou mieux) : le 8e en sera une
-  const VERSION = '0.9 · 22/12/2026';                 // affichée dans les options ; 5 touchers rapides = vies illimitées (code de triche pour les essais)
+  const VERSION = '0.9.1 · 22/12/2026';                 // affichée dans les options ; 5 touchers rapides = vies illimitées (code de triche pour les essais)
                                                       // à changer avec : python Outils\changer_version.py 0.4
   // La progression (22/12/2026, choix d'Aubin) : le niveau vient du nombre d'animaux trouvés, et chaque niveau ouvre quelque chose.
   // On peut changer ces six lignes après avoir joué : ce qui est déjà ouvert chez un joueur ne se referme jamais.
@@ -553,7 +553,7 @@
   function afficherSansVie() {
     const assez = S.points >= PRIX_VIE;
     $('#ecran').innerHTML = '<div class="sans-vie"><div class="coeurs grands">' + htmlVies() + '</div>' +
-      '<h2>Plus de vie pour l’instant</h2><p>Une vie revient tous les quarts d’heure.</p>' +
+      '<h2>Plus de vie pour l’instant</h2><p>Une vie revient toutes les ' + RECHARGE_MIN + ' minutes.</p>' +
       '<p class="compte">' + ico('sablier', 'petit') + 'Prochaine vie dans <b id="compte-a-rebours">' + chrono(prochaineVieMs()) + '</b></p>' +
       '<div class="pile-btn"><button class="btn btn-plein" id="btn-acheter" ' + (assez ? '' : 'disabled') + '>Acheter une vie · ' + PRIX_VIE + ' pts</button>' +
       (assez ? '' : '<p class="petit-texte" style="text-align:center;margin:0">Il vous faut ' + PRIX_VIE + ' points (vous en avez ' + S.points + ').</p>') +
@@ -571,7 +571,7 @@
       const plein = S.vies.n >= VIES_MAX, assez = S.points >= PRIX_VIE, aZero = S.vies.n === 0;
       f.innerHTML = '<div class="poignee"></div><h2>Vos vies</h2>' +
         '<div class="coeurs grands">' + htmlVies() + '</div>' +
-        '<p class="sous">Si vous trouvez l’animal, vous gardez votre vie. Une rencontre ratée ou abandonnée en coûte une. Une vie revient tous les quarts d’heure, jusqu’à ' + VIES_MAX + '.</p>' +
+        '<p class="sous">Si vous trouvez l’animal, vous gardez votre vie. Une rencontre ratée ou abandonnée en coûte une. Une vie revient toutes les ' + RECHARGE_MIN + ' minutes, jusqu’à ' + VIES_MAX + '.</p>' +
         (plein ? '<p class="compte">Réserve pleine.</p>' : '<p class="compte">' + ico('sablier', 'petit') + 'Prochaine vie dans <b id="compte-a-rebours">' + chrono(prochaineVieMs()) + '</b></p>') +
         '<div class="pile-btn">' + (aZero ? '<button class="btn btn-plein" id="btn-acheter-vie" ' + (assez ? '' : 'disabled') + '>Acheter une vie · ' + PRIX_VIE + ' pts</button>' : '') +
         '<p class="petit-texte" style="text-align:center;margin:0">' + (aZero ? (assez ? 'Vous avez ' + S.points + ' points.' : 'Il vous faut ' + PRIX_VIE + ' points (vous en avez ' + S.points + ').')
