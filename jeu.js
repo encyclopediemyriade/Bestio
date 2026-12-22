@@ -1,5 +1,5 @@
 /* Bestio · page jouable (étape 3)
-   Accueil (le menu, avec le choix « Où » et « Quoi »), mystère (un indice à la fois), réponse « Choisir » / « Écrire », raté (règle B),
+   Accueil (le menu, avec le choix « Où » et « Qui »), mystère (un indice à la fois), réponse « Choisir » / « Écrire », raté (règle B),
    trouvé (secousse, « paf », fête selon la rareté), carnet, thème clair ou foncé. */
 (function () {
   'use strict';
@@ -24,7 +24,7 @@
   // Tirage selon la rareté (29/11/2026) : une rare sort rarement. Poids d'une espèce dans le tirage :
   const POIDS_TIRAGE = { commun: 1, rare: 0.45, epique: 0.2, legendaire: 0.07 };
   const GARANTIE_RARE = 8;                            // au plus 8 mystères de suite sans Rare (ou mieux) : le 8e en sera une
-  const VERSION = '0.7 · 22/12/2026';                 // affichée dans les options ; 5 touchers rapides = vies illimitées (code de triche pour les essais)
+  const VERSION = '0.8 · 22/12/2026';                 // affichée dans les options ; 5 touchers rapides = vies illimitées (code de triche pour les essais)
                                                       // à changer avec : python Outils\changer_version.py 0.4
   // La progression (22/12/2026, choix d'Aubin) : le niveau vient du nombre d'animaux trouvés, et chaque niveau ouvre quelque chose.
   // On peut changer ces six lignes après avoir joué : ce qui est déjà ouvert chez un joueur ne se referme jamais.
@@ -34,6 +34,12 @@
   const FAMILLES_DEPART = ['felins', 'canides', 'gros', 'rapaces', 'ruminants', 'primates'];   // noms courts de la table FAMILLES, plus bas
   const CONTINENTS_DEPART = ['Europe', 'Afrique'];    // noms de la table CONTINENTS, plus bas
   const NB_FAMILLES_PROPOSEES = 2;                    // familles au choix à chaque ouverture
+  // La difficulté (22/12/2026, choix d'Aubin) : chaque animal est très connu (1), connu (2) ou peu connu (3), selon Jeu/notoriete.js
+  // (fait par Outils/notoriete.py). Le niveau du joueur décide desquels peuvent sortir. Les points ne changent pas.
+  const NIVEAU_CONNUS = 4;                            // avant ce niveau : seulement des très connus ; à partir de lui, les connus s'ajoutent
+  const NIVEAU_PEU_CONNUS = 8;                        // à partir de ce niveau : tous les animaux
+  const PARTS_CONNUS = [0.35, 0.35, 0.30];            // et alors, la part de très connus, de connus et de peu connus dans les rencontres
+  const NOMS_CONNUS = { 1: 'Très connu', 2: 'Connu', 3: 'Peu connu' };   // ce que dit l'annonce
   const TERRITOIRE = 'des Alpes';                    // le lot 1 ; le mystère du jour par territoire viendra à l'étape 4
   const GROUPES = {
     Mammiferes: { nom: 'Mammifère', depart: 'Un mammifère', les: 'Les mammifères', tous: 'Tous les mammifères', couleur: '#A4532E' },
@@ -245,6 +251,7 @@
 
   function construire(pistes, fiches) {
     const fid = {}; fiches.forEach((f) => { fid[f.id] = f; });
+    const connus = window.BESTIO_CONNUS || {};           // sans notoriete.js, le jeu marche : tout vaut 3
     ESP = []; PAR_ID = {};
     Object.values(pistes).forEach((p, i) => {
       const f = fid[p.id] || {};
@@ -261,6 +268,7 @@
         groupe: p.groupe, famille: f.famille_jeu || '', ordre: f.ordre || '',
         fj: familleJoueur(p.nom_courant, p.groupe, f.famille_jeu || ''),   // famille du joueur (menu « Quoi »)
         rarete: rarete, statut: f.statut_france || '',
+        connu: NOMS_CONNUS[connus[p.id]] ? connus[p.id] : 3,   // 1 très connu, 2 connu, 3 peu connu (ou absent du fichier)
         piste: p.piste,
         sosies: (f.sosies || '').split(';').map((s) => s.trim()).filter(Boolean),
         reperes: [f.repere_1, f.repere_2, f.repere_3].filter(Boolean),
@@ -426,6 +434,24 @@
   // Un couple sans aucun animal ouvert (les félins d'Océanie) : l'accueil le dit et ne lance rien.
   function choixVide() { return !ESP.some((e) => estOuverte(e) && dansLeChoix(e)); }
 
+  // La difficulté : ne garde que les animaux permis par le niveau. S'il n'y en a aucun, prend le groupe suivant (connus, puis
+  // peu connus) dans la même liste : le choix « Où » / « Quoi » du joueur passe avant la difficulté.
+  function permisParNiveau(liste) {
+    const niveau = niveauJoueur();
+    for (let max = niveau >= NIVEAU_PEU_CONNUS ? 3 : niveau >= NIVEAU_CONNUS ? 2 : 1; max < 3; max++) {
+      const permis = liste.filter((e) => e.connu <= max);
+      if (permis.length) return permis;
+    }
+    return liste;
+  }
+  // À partir de NIVEAU_PEU_CONNUS : tire d'abord le groupe selon PARTS_CONNUS (sans les groupes vides), et rend ses animaux.
+  function tirerGroupe(liste) {
+    const groupes = PARTS_CONNUS.map((part, i) => ({ part: part, liste: liste.filter((e) => e.connu === i + 1) })).filter((g) => g.liste.length);
+    let x = Math.random() * groupes.reduce((s, g) => s + g.part, 0);
+    for (const g of groupes) { x -= g.part; if (x < 0) return g.liste; }
+    return liste;
+  }
+
   function tirer() {
     const ouvertes = ESP.filter((e) => !estTrouvee(e) && estOuverte(e));      // seulement ce qui est ouvert (22/12/2026)
     let pasTrouvees = ouvertes.filter(dansLeChoix);
@@ -437,11 +463,14 @@
     let choix = pasTrouvees.filter((e) => !(S.attente[e.id] > 0) && e.id !== S.dernier);
     if (!choix.length) choix = pasTrouvees.filter((e) => e.id !== S.dernier);
     if (!choix.length) choix = pasTrouvees;
+    choix = permisParNiveau(choix);
     // Rare garantie : après GARANTIE_RARE - 1 mystères sans Rare (ou mieux), on ne tire que parmi les Rares et plus.
+    // S'il n'y a pas de Rare permise par le niveau, on continue sans : le compteur sansRare attend la prochaine.
     if (S.sansRare >= GARANTIE_RARE - 1) {
       const rares = choix.filter((e) => e.rarete !== 'commun');
       if (rares.length) choix = rares;
     }
+    if (niveauJoueur() >= NIVEAU_PEU_CONNUS) choix = tirerGroupe(choix);
     // Tirage pondéré : une Légendaire pèse 0,07, une Commune 1.
     const total = choix.reduce((s, e) => s + (POIDS_TIRAGE[e.rarete] || 1), 0);
     let x = Math.random() * total, tiree = choix[choix.length - 1];
@@ -599,6 +628,11 @@
     const n = ratesPrets().length;
     return n ? '<button class="btn btn-doux btn-rates" id="btn-rates"><span>' + (texte || 'Revoir mes ratés') + '<small>Sans points, sans vie en jeu</small></span><b>' + n + '</b></button>' : '';
   }
+  // Sur l'accueil, un petit lien à côté d'« Options » (22/12/2026) ; ailleurs, le grand bouton.
+  function lienRates() {
+    const n = ratesPrets().length;
+    return n ? '<button class="btn btn-lien" id="btn-rates">Revoir mes ratés · ' + n + '</button>' : '';
+  }
   function brancherRates() { const b = $('#btn-rates'); if (b) b.onclick = revoirRate; }
 
   function finirMystere(gagne, mode) {
@@ -674,6 +708,7 @@
       '<div class="annonce-rond"><span>?</span></div>' +
       '<h2 class="annonce-groupe">' + esc(departDe(e, p)) + '</h2>' +
       '<p class="annonce-lieu">' + ico('ou') + esc(e.territoire) + '</p>' +
+      (window.BESTIO_CONNUS ? '<p class="annonce-connu">' + NOMS_CONNUS[e.connu] + '</p>' : '') +
       '<p class="annonce-aide">' + n + ' indices pour le reconnaître. ' + (p.revision ? 'Révision : sans points, et sans vie en jeu.' : 'Moins vous en lisez, plus vous gagnez de points.') + '</p>' +
       '<div class="annonce-attente" aria-hidden="true"><span style="animation-duration:' + ANNONCE_MS + 'ms"></span></div>' +
       '<p class="annonce-passer">Touchez pour passer</p>' +
@@ -1120,6 +1155,11 @@
       '<div class="barre"><div style="width:' + (100 * (nb - bas) / (haut - bas)) + '%"></div></div>' +
       '<p>Encore ' + (reste > 1 ? reste + ' animaux' : 'un animal') + ' avant le niveau ' + (n + 1) + (type ? ', qui ouvre ' + (type === 'continent' ? 'un continent' : 'une famille') : '') + '.</p>';
   }
+  // Sur l'accueil : le niveau en une seule ligne, sans phrase (22/12/2026, choix d'Aubin).
+  function ligneNiveau(nb) {
+    const n = niveauPour(nb), bas = animauxPour(n), haut = animauxPour(n + 1);
+    return '<div class="accueil-niveau"><b>Niveau ' + n + '</b><div class="barre"><div style="width:' + (100 * (nb - bas) / (haut - bas)) + '%"></div></div><span>' + (nb - bas) + ' / ' + (haut - bas) + '</span></div>';
+  }
   function boutonOuvertures() {
     const n = ouverturesAFaire();
     return n ? '<button class="btn btn-ouvrir" id="btn-ouvrir">' + pluriel(n, 'ouverture') + ' à choisir</button>' : '';
@@ -1286,21 +1326,22 @@
     const nT = ESP.filter((e) => S.carnet[e.id] && S.carnet[e.id].etat === 'trouve').length;
     const plein = S.vies.n >= VIES_MAX;
     lireChoixAccueil();
-    const dansChoix = ESP.filter(dansLeChoix), nTc = dansChoix.filter(estTrouvee).length;
     const ouQuoi = '<div class="ou-quoi">' +
       '<button class="oq" id="acc-ou"><span class="oq-t">Où</span><span class="oq-v">' + esc(libelleOu(S.ou)) + '</span><span class="oq-fl" aria-hidden="true">›</span></button>' +
-      '<button class="oq" id="acc-quoi"><span class="oq-t">Quoi</span><span class="oq-v">' + esc(libelleQuoi(S.quoi)) + '</span><span class="oq-fl" aria-hidden="true">›</span></button></div>';
+      '<button class="oq" id="acc-quoi"><span class="oq-t">Qui</span><span class="oq-v">' + esc(libelleQuoi(S.quoi)) + '</span><span class="oq-fl" aria-hidden="true">›</span></button></div>';
     const vide = choixVide();
-    const jouer = (vide ? '<p class="choix-vide">Aucun animal ouvert pour ce choix. Changez « Où » ou « Quoi ».</p>' : '') + '<button class="btn btn-plein accueil-jouer" id="acc-jouer"' + (vide ? ' disabled' : '') + '>Nouvelle rencontre<small>' + (S.illimite ? 'Vies illimitées' : S.vies.n ? 'Trouvez l’animal pour garder votre vie' : 'Plus de vie pour l’instant') + '</small></button>';
+    // Accueil épuré (22/12/2026, choix d'Aubin) : « Nouvelle rencontre » juste sous les vies, sans petite ligne dessous.
+    const jouer = '<button class="btn btn-plein accueil-jouer" id="acc-jouer"' + (vide ? ' disabled' : '') + '>Nouvelle rencontre</button>' +
+      (vide ? '<p class="choix-vide">Aucun animal ouvert pour ce choix. Changez « Où » ou « Qui ».</p>' : '');
     $('#ecran').innerHTML =
       '<div class="accueil">' +
-      '<h1 class="accueil-nom" aria-label="Bestio">Besti<svg class="logo-o accueil-o" viewBox="0 0 80 100" aria-hidden="true"><circle cx="21" cy="31" r="8"/><circle cx="59" cy="31" r="8"/><circle class="anneau" cx="40" cy="64.7" r="27.3"/><path class="yeux" d="M26.5 63 Q32 56.95 37.5 63 Q32 67.235 26.5 63Z M42.5 63 Q48 56.95 53.5 63 Q48 67.235 42.5 63Z"/></svg></h1><p class="accueil-sous">' + esc(phraseChoix()) + ' · ' + nTc + ' / ' + dansChoix.length + ' dans le carnet</p>' +
-      '<div class="niveau">' + htmlNiveau(nbTrouves()) + boutonOuvertures() + '</div>' +
+      '<h1 class="accueil-nom" aria-label="Bestio">Besti<svg class="logo-o accueil-o" viewBox="0 0 80 100" aria-hidden="true"><circle cx="21" cy="31" r="8"/><circle cx="59" cy="31" r="8"/><circle class="anneau" cx="40" cy="64.7" r="27.3"/><path class="yeux" d="M26.5 63 Q32 56.95 37.5 63 Q32 67.235 26.5 63Z M42.5 63 Q48 56.95 53.5 63 Q48 67.235 42.5 63Z"/></svg></h1>' +
+      ligneNiveau(nbTrouves()) + boutonOuvertures() +
       '<button class="accueil-vies" id="acc-vies"><span class="coeurs">' + htmlVies() + '</span>' +
       '<span class="accueil-recharge" id="acc-recharge">' + (S.illimite ? 'Vies illimitées' : plein ? 'Réserve pleine' : 'Prochaine vie dans <b id="compte-a-rebours">' + chrono(prochaineVieMs()) + '</b>') + '</span></button>' +
-      '<div class="pile-btn accueil-menu">' + ouQuoi + jouer + boutonRates() +
+      '<div class="pile-btn accueil-menu">' + jouer + ouQuoi +
       '<button class="btn btn-doux accueil-carnet" id="acc-carnet">' + ico('carnet') + '<span class="accueil-carnet-txt">Mon carnet<span class="barre"><span style="width:' + (100 * nT / ESP.length) + '%"></span></span></span><b>' + nT + ' / ' + ESP.length + '</b></button>' +
-      '<button class="btn btn-lien" id="acc-options">' + ico('options', 'petit') + 'Options</button></div>' +
+      '<div class="accueil-bas">' + lienRates() + '<button class="btn btn-lien" id="acc-options">' + ico('options', 'petit') + 'Options</button></div></div>' +
       '</div>';
     $('#acc-jouer').onclick = nouveauMystere;
     brancherRates();
@@ -1313,7 +1354,8 @@
     if (garderFeuille !== true) window.scrollTo({ top: 0 });
   }
 
-  // ================= Les menus « Où » et « Quoi » (20/12/2026, choix d'Aubin) =================
+  // ================= Les menus « Où » et « Qui » (20/12/2026, choix d'Aubin) =================
+  // « Qui » s'appelait « Quoi » jusqu'au 22/12/2026 : le code et la sauvegarde gardent le mot « quoi ».
   function libelleOu(ou) {
     if (!ou || ou === 'tout') return 'Partout';
     if (ou.startsWith('c:')) return ou.slice(2);
@@ -1325,15 +1367,6 @@
     if (quoi.startsWith('g:')) return (GROUPES[quoi.slice(2)] || {}).tous || quoi.slice(2);
     if (quoi.startsWith('f:')) return (FAMILLES[quoi.slice(2)] || {}).nom || quoi.slice(2);
     return 'Tous les animaux';
-  }
-  // « Les félins d’Afrique », « Tous les animaux du monde » (sous le nom, sur l'accueil)
-  function phraseChoix() {
-    const q = S.quoi || 'tout';
-    let a = q === 'tout' ? 'Les animaux' : q.startsWith('g:') ? (GROUPES[q.slice(2)] || {}).les || 'Les animaux' : 'Les ' + ((FAMILLES[q.slice(2)] || {}).nom || 'animaux').toLowerCase();
-    const o = S.ou || 'tout';
-    if (o === 'tout') return a + ' du monde';
-    if (o.startsWith('c:')) { const c = CONTINENTS.find((x) => x.nom === o.slice(2)); return a + ' ' + (c ? c.de : 'd’ailleurs'); }
-    return a + ' ' + o.slice(2);
   }
   // Les continents présents dans le jeu, dans l'ordre de la table ; « Autres lieux » à la fin s'il y en a.
   function continentsDuJeu() {
@@ -1393,7 +1426,7 @@
       if (plusieurs) corps += '<div class="sous-choix"' + (dedans ? '' : ' hidden') + '>' + fams.map((k) => ligne('f:' + k, FAMILLES[k].nom, FAMILLES[k].aide)).join('') + '</div>';
     }
     corps += '</div>';
-    ouvrirMenu('Quoi ?', 'Un grand groupe ou une famille. Les étoiles comptent toute la famille, dans le monde entier.' + (famillesFermees().length ? ' Les familles fermées s’ouvrent avec les niveaux.' : ''), corps, (f) => {
+    ouvrirMenu('Qui ?', 'Un grand groupe ou une famille. Les étoiles comptent toute la famille, dans le monde entier.' + (famillesFermees().length ? ' Les familles fermées s’ouvrent avec les niveaux.' : ''), corps, (f) => {
       f.querySelectorAll('[data-quoi]').forEach((b) => { b.onclick = () => { S.quoi = b.dataset.quoi; sauver(); fermerFeuille('feuille'); afficherAccueil(); }; });
     });
   }

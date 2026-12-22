@@ -1,5 +1,5 @@
 // service-worker.js · Bestio hors connexion. Fabriqué par Outils/preparer_publication.py : ne pas le modifier à la main.
-// Version du jeu : 0.7 · 22/12/2026
+// Version du jeu : 0.8 · 22/12/2026
 //
 // Ce petit programme tourne en coulisse dans le navigateur du téléphone, une fois le jeu ouvert en ligne.
 //   1. La page (index.html) : le réseau d'abord, pour voir tout de suite une nouvelle version ; la copie gardée sinon.
@@ -9,7 +9,7 @@
 //      est remplacée par un petit dessin « Photo à voir avec du réseau ».
 // Ses réserves s'appellent toutes « bestio-… » : il ne touche jamais à celles de Myriade (même adresse de base).
 
-const CACHE_JEU = "bestio-jeu-9110324e6b";
+const CACHE_JEU = "bestio-jeu-7e24085000";
 const CACHE_MEDIAS = "bestio-medias";
 const ATTENTE_RESEAU = 2500;   // en millisecondes : au-delà, on montre la copie gardée
 
@@ -18,9 +18,10 @@ const ESSENTIEL = [
   "index.html",
   "credits.html",
   "manifest.webmanifest",
-  "style.css?v=adb9915a2c",
+  "style.css?v=23f3e849bf",
   "donnees.js?v=c82f15dc6b",
-  "jeu.js?v=6ba16f1541",
+  "notoriete.js?v=189db7e240",
+  "jeu.js?v=9454d7d507",
   "icones/bestio.svg",
   "icones/bestio_192.png",
   "icones/bestio_512.png",
@@ -4954,7 +4955,7 @@ const MEDIAS = [
 ];
 
 self.addEventListener("install", (ev) => {
-  ev.waitUntil(caches.open(CACHE_JEU).then((c) => c.addAll(ESSENTIEL)).then(() => self.skipWaiting()));
+  ev.waitUntil(caches.open(CACHE_JEU).then((c) => c.addAll(ESSENTIEL.map((u) => new Request(u, { cache: "no-cache" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (ev) => {
@@ -4971,7 +4972,8 @@ self.addEventListener("activate", (ev) => {
 
 async function reseauDabord(requete) {
   const cache = await caches.open(CACHE_JEU);
-  const reseau = fetch(requete).then((rep) => {
+  // « no-cache » (22/12/2026) : demander à GitHub si la page a changé, sinon le navigateur garde l'ancienne 10 minutes.
+  const reseau = fetch(requete, { cache: "no-cache" }).then((rep) => {
     if (rep && rep.ok) cache.put("index.html", rep.clone());
     return rep;
   });

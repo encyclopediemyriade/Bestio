@@ -368,13 +368,18 @@ body.en-decouverte .entete { position: fixed; top: 0; left: 50%; transform: tran
 .accueil-o { transform-origin: 50% 80%; animation: tete-frisson 5s ease-in-out infinite; }
 @keyframes tete-frisson { 0%, 84%, 100% { transform: rotate(0); } 87% { transform: rotate(-7deg); } 90% { transform: rotate(6deg); } 93% { transform: rotate(-4deg); } 96% { transform: rotate(2deg); } }
 .accueil-nom { font-family: var(--titre); font-weight: 800; font-size: 64px; margin-top: 18px !important; letter-spacing: -.03em; color: var(--vert); margin: 0; line-height: 1.05; }
-.accueil-sous { color: var(--encre-douce); margin: 4px 0 18px; font-size: 15px; }
 .accueil-vies { background: var(--surface); border: 0; border-radius: var(--rayon); box-shadow: var(--ombre); padding: 12px 16px 10px; width: 100%; max-width: 340px; margin: 0 auto 16px; display: block; }
 .accueil-vies .coeurs { margin: 0 0 4px; }
 .accueil-recharge { font-size: 13px; color: var(--encre-douce); font-variant-numeric: tabular-nums; }
 .accueil-menu { max-width: 340px; margin: 0 auto; }
-.accueil-jouer { flex-direction: column; gap: 2px; padding: 18px; font-size: 19px; font-family: var(--titre); font-weight: 700; }
-.accueil-jouer small { font-family: var(--texte); font-size: 12px; font-weight: 500; opacity: .85; }
+/* accueil épuré (22/12/2026) : le niveau sur une ligne, sans cadre ; les ratés et les options en petit, en bas */
+.accueil-niveau { display: flex; align-items: center; gap: 12px; max-width: 340px; margin: 14px auto 16px; padding: 0 4px; font-size: 13px; font-weight: 600; color: var(--encre-douce); font-variant-numeric: tabular-nums; }
+.accueil-niveau b { font-family: var(--titre); font-size: 16px; color: var(--encre); }
+.accueil-niveau .barre { flex: 1; height: 8px; border-radius: 4px; margin: 0; }
+.accueil > .btn-ouvrir { max-width: 340px; margin: 0 auto 14px; }
+.accueil-bas { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 6px; }
+.accueil-bas .btn { font-size: 15px; }
+.accueil-jouer { padding: 20px 18px; font-size: 19px; font-family: var(--titre); font-weight: 700; }
 .accueil-carnet { justify-content: flex-start; gap: 12px; text-align: left; }
 .accueil-carnet-txt { flex: 1; display: grid; gap: 6px; }
 .accueil-carnet .barre { margin: 0; height: 5px; display: block; }
@@ -394,11 +399,20 @@ body.en-decouverte .entete { position: fixed; top: 0; left: 50%; transform: tran
 .annonce-lieu { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-family: var(--titre); font-weight: 700; font-size: 22px; color: var(--g); animation-delay: .3s; }
 [data-theme="fonce"] .annonce-lieu { color: color-mix(in srgb, var(--g) 55%, #fff); }
 .annonce-lieu .ico { width: 22px; height: 22px; }
+.annonce-connu { margin: 14px 0 0; padding: 4px 13px; border: 1px solid var(--trait); border-radius: 999px; background: var(--surface); font-size: 13px; font-weight: 600; color: var(--encre-douce); animation-delay: .38s; }
 .annonce-aide { max-width: 300px; margin: 22px auto 0; font-size: 14px; color: var(--encre-douce); animation-delay: .45s; }
 .annonce { cursor: pointer; }
 .annonce-attente { width: 120px; height: 4px; border-radius: 2px; background: var(--trait); margin-top: 30px; overflow: hidden; animation-delay: .6s; }
 .annonce-attente span { display: block; height: 100%; background: var(--g); transform-origin: left; animation: annonce-attente linear both; }
 .annonce-passer { margin: 12px 0 0; font-size: 12px; color: var(--encre-douce); opacity: .8; animation-delay: .6s; }
+/* petit écran : l'annonce se resserre pour tenir sans défiler */
+@media (max-height: 700px) {
+  .annonce-num { margin-bottom: 14px; }
+  .annonce-rond { width: 96px; height: 96px; } .annonce-rond span { font-size: 56px; }
+  .annonce-groupe { margin-top: 18px; }
+  .annonce-aide { margin-top: 14px; }
+  .annonce-attente { margin-top: 18px; }
+}
 @keyframes annonce-attente { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes annonce-pose { from { opacity: 0; transform: scale(.4) rotate(-12deg); } to { opacity: 1; transform: none; } }
 @keyframes annonce-balance { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
@@ -419,7 +433,7 @@ body.en-decouverte .entete { position: fixed; top: 0; left: 50%; transform: tran
 .lieux button.actif .coche::after { content: ""; width: 9px; height: 5px; border-left: 2px solid var(--sur-vert); border-bottom: 2px solid var(--sur-vert); transform: rotate(-45deg) translate(1px, -1px); }
 .lieux button.complet small { font-weight: 700; color: var(--vert); }
 
-/* ===== « Où » et « Quoi » sur l'accueil (20/12/2026, choix d'Aubin) ===== */
+/* ===== « Où » et « Qui » sur l'accueil (20/12/2026, choix d'Aubin) ===== */
 .ou-quoi { display: grid; gap: 8px; margin-bottom: 4px; }
 .oq { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; text-align: left; background: var(--surface); border: 1.5px solid var(--trait); border-radius: 14px; padding: 10px 14px; color: var(--encre); font: inherit; cursor: pointer; }
 .oq:hover { border-color: var(--vert); }
