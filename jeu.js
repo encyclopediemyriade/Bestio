@@ -24,7 +24,7 @@
   // Tirage selon la rareté (29/11/2026) : une rare sort rarement. Poids d'une espèce dans le tirage :
   const POIDS_TIRAGE = { commun: 1, rare: 0.45, epique: 0.2, legendaire: 0.07 };
   const GARANTIE_RARE = 8;                            // au plus 8 mystères de suite sans Rare (ou mieux) : le 8e en sera une
-  const VERSION = '0.8 · 22/12/2026';                 // affichée dans les options ; 5 touchers rapides = vies illimitées (code de triche pour les essais)
+  const VERSION = '0.8.1 · 22/12/2026';                 // affichée dans les options ; 5 touchers rapides = vies illimitées (code de triche pour les essais)
                                                       // à changer avec : python Outils\changer_version.py 0.4
   // La progression (22/12/2026, choix d'Aubin) : le niveau vient du nombre d'animaux trouvés, et chaque niveau ouvre quelque chose.
   // On peut changer ces six lignes après avoir joué : ce qui est déjà ouvert chez un joueur ne se referme jamais.
@@ -387,9 +387,6 @@
     for (const k in t) S.etoiles[k] = Math.max(S.etoiles[k] || 0, Math.floor(4 * t[k] / n[k]));
   }
 
-  // Les ratés : vus mais pas encore reconnus (ratés ou abandonnés), ouverts ou non. « Prêts » : ceux qui ont fini d'attendre.
-  function ratesPrets() { return ESP.filter((e) => S.carnet[e.id] && S.carnet[e.id].etat === 'vu' && !(S.attente[e.id] > 0)); }
-
   // ================= Règles =================
   // Points (décidé par Aubin le 29/11/2026) : 8 points si l'on trouve au 1er indice, 1 de moins par indice lu,
   // puis toujours 1 point à partir du 8e indice. Tous les indices comptent, faits étonnants et photo compris.
@@ -552,9 +549,8 @@
       '<p class="compte">' + ico('sablier', 'petit') + 'Prochaine vie dans <b id="compte-a-rebours">' + chrono(prochaineVieMs()) + '</b></p>' +
       '<div class="pile-btn"><button class="btn btn-plein" id="btn-acheter" ' + (assez ? '' : 'disabled') + '>Acheter une vie · ' + PRIX_VIE + ' pts</button>' +
       (assez ? '' : '<p class="petit-texte" style="text-align:center;margin:0">Il vous faut ' + PRIX_VIE + ' points (vous en avez ' + S.points + ').</p>') +
-      boutonRates() + '<button class="btn btn-doux" id="btn-voir-carnet">En attendant, feuilleter mon carnet</button><button class="btn btn-lien" id="btn-sv-accueil">Accueil</button></div></div>';
+      '<button class="btn btn-doux" id="btn-voir-carnet">En attendant, feuilleter mon carnet</button><button class="btn btn-lien" id="btn-sv-accueil">Accueil</button></div></div>';
     $('#btn-acheter').onclick = () => { if (acheterVie()) nouveauMystere(); };
-    brancherRates();
     $('#btn-voir-carnet').onclick = afficherCarnet;
     $('#btn-sv-accueil').onclick = versAccueil;
     window.scrollTo({ top: 0 });
@@ -613,36 +609,14 @@
     afficherMystere();
   }
 
-  // Revoir un raté (22/12/2026) : ni vie en jeu, ni points ; l'animal trouvé entre au carnet et compte pour le niveau.
-  function revoirRate() {
-    let prets = ratesPrets();
-    if (!prets.length) return versAccueil();
-    if (prets.length > 1) prets = prets.filter((e) => e.id !== S.dernier);
-    const e = melanger(prets)[0];
-    S.compteur += 1;
-    S.partie = { id: e.id, lus: 1, vue: 0, nette: false, numero: S.compteur, mode: null, choix: null, commence: false, quoi: null, revision: true };
-    sauver(); majEntete();
-    afficherMystere();
-  }
-  function boutonRates(texte) {
-    const n = ratesPrets().length;
-    return n ? '<button class="btn btn-doux btn-rates" id="btn-rates"><span>' + (texte || 'Revoir mes ratés') + '<small>Sans points, sans vie en jeu</small></span><b>' + n + '</b></button>' : '';
-  }
-  // Sur l'accueil, un petit lien à côté d'« Options » (22/12/2026) ; ailleurs, le grand bouton.
-  function lienRates() {
-    const n = ratesPrets().length;
-    return n ? '<button class="btn btn-lien" id="btn-rates">Revoir mes ratés · ' + n + '</button>' : '';
-  }
-  function brancherRates() { const b = $('#btn-rates'); if (b) b.onclick = revoirRate; }
-
   function finirMystere(gagne, mode) {
     const p = S.partie, e = PAR_ID[p.id];
     // les espèces en attente se rapprochent de leur retour
     for (const k in S.attente) { S.attente[k] -= 1; if (S.attente[k] <= 0) delete S.attente[k]; }
     S.dernier = e.id;
-    const resultat = { id: e.id, lus: p.lus, nette: p.nette, mode: mode, gagne: gagne, revision: !!p.revision };
+    const resultat = { id: e.id, lus: p.lus, nette: p.nette, mode: mode, gagne: gagne };
     if (gagne) {
-      const pts = p.revision ? 0 : pointsPour(e, p.lus, mode);
+      const pts = pointsPour(e, p.lus, mode);
       resultat.trouvesAvant = nbTrouves();
       const derniere = e.piste[p.lus - 1];
       S.carnet[e.id] = {
@@ -657,7 +631,7 @@
       const avant = S.carnet[e.id];
       S.carnet[e.id] = { etat: 'vu', date: new Date().toISOString(), fois: ((avant && avant.fois) || 0) + 1 };
       S.attente[e.id] = ATTENTE_RATEE;
-      if (!p.revision) perdreVie();              // seule une rencontre ratée (ou abandonnée) coûte une vie ; une révision, jamais
+      perdreVie();                               // seule une rencontre ratée (ou abandonnée) coûte une vie
     }
     S.partie = null;
     sauver();
@@ -709,7 +683,7 @@
       '<h2 class="annonce-groupe">' + esc(departDe(e, p)) + '</h2>' +
       '<p class="annonce-lieu">' + ico('ou') + esc(e.territoire) + '</p>' +
       (window.BESTIO_CONNUS ? '<p class="annonce-connu">' + NOMS_CONNUS[e.connu] + '</p>' : '') +
-      '<p class="annonce-aide">' + n + ' indices pour le reconnaître. ' + (p.revision ? 'Révision : sans points, et sans vie en jeu.' : 'Moins vous en lisez, plus vous gagnez de points.') + '</p>' +
+      '<p class="annonce-aide">' + n + ' indices pour le reconnaître. Moins vous en lisez, plus vous gagnez de points.</p>' +
       '<div class="annonce-attente" aria-hidden="true"><span style="animation-duration:' + ANNONCE_MS + 'ms"></span></div>' +
       '<p class="annonce-passer">Touchez pour passer</p>' +
       '</div>';
@@ -758,7 +732,7 @@
       '<div class="mystere-haut"><span class="mystere-compte">Indice ' + p.lus + ' sur ' + total + '</span></div>' +
       '<div class="depart" style="--g:' + (GROUPES[e.groupe] || {}).couleur + '"><span class="depart-pastille"></span>' + esc(departDe(e, p) + ' ' + e.territoire) + '</div>' +
       '<div class="progression" aria-hidden="true">' + points + '</div>' +
-      '<div class="points-jeu">Rencontre n° ' + p.numero + ' · encore <b>' + restants + '</b> indice' + (restants > 1 ? 's' : '') + ' à lire · ' + (p.revision ? 'Révision, sans points' : 'jusqu’à <b>' + pointsPour(e, p.lus, 'ecrire') + ' pts</b> en l’écrivant') + '</div>' +
+      '<div class="points-jeu">Rencontre n° ' + p.numero + ' · encore <b>' + restants + '</b> indice' + (restants > 1 ? 's' : '') + ' à lire · jusqu’à <b>' + pointsPour(e, p.lus, 'ecrire') + ' pts</b> en l’écrivant</div>' +
       corps +
       '<div class="etiquettes">' + etiquettes + '</div>' +
       (p.lus > 1 ? '<p class="aide-revoir">Touchez un indice déjà lu pour le revoir.</p>' : '') +
@@ -792,9 +766,9 @@
     });
   }
 
-  function rappel(p) {
-    return '<div class="rappel">' + ico('info', 'petit') + '<span>Un seul essai. ' + (p.revision ? 'Si vous vous trompez, vous ne perdez rien : vous pourrez revoir l’espèce plus tard.'
-      : 'Si vous vous trompez, vous perdez une vie et l’espèce s’en va… mais elle reviendra plus tard.') + '</span></div>';
+  function rappel() {
+    return '<div class="rappel">' + ico('info', 'petit') + '<span>Un seul essai. ' +
+      'Si vous vous trompez, vous perdez une vie et l’espèce s’en va… mais elle reviendra plus tard.</span></div>';
   }
 
   function ouvrirReponse() {
@@ -805,11 +779,11 @@
     const encore = p.lus < e.piste.length || (e.piste[p.lus - 1].indice === 'photo' && !p.nette);
     const restants = indicesRestants(e, p.lus);
     const ligne = (m, desc) => '<button class="mode" data-mode="' + m + '"><span><span class="m-nom">' + NOM_MODE[m] + '</span><br><span class="m-desc">' + desc + '</span></span>' +
-      (p.revision ? '' : '<span class="m-pts">+' + pointsPour(e, p.lus, m) + ' pts<small>' + pointsBase(p.lus) + ' × ' + MULTI[m] + '</small></span>') + '</button>';
+      '<span class="m-pts">+' + pointsPour(e, p.lus, m) + ' pts<small>' + pointsBase(p.lus) + ' × ' + MULTI[m] + '</small></span></button>';
     f.innerHTML = '<div class="poignee"></div><h2>Qui est-ce ?</h2>' +
-      '<p class="sous">Choisissez comment répondre. ' + (p.revision ? 'Révision, sans points.' : 'Les points s’affichent à droite : c’est ce que vous gagnez si vous trouvez.') + '</p>' +
+      '<p class="sous">Choisissez comment répondre. Les points s’affichent à droite : c’est ce que vous gagnez si vous trouvez.</p>' +
       '<div class="modes">' + ligne('choisir', 'Parmi ' + NB_CHOIX + ' noms') + ligne('ecrire', 'Tapez son nom') + '</div>' +
-      rappel(p) +
+      rappel() +
       '<div class="pile-btn">' + (encore ? '<button class="btn btn-doux" id="btn-encore">Encore un indice d’abord</button>' : '<button class="btn btn-doux" id="btn-encore">Revenir aux indices</button>') + '</div>';
     f.querySelectorAll('.mode').forEach((b) => {
       b.onclick = () => {
@@ -839,12 +813,12 @@
     $('#voile-feuille').onclick = null;
     const pts = pointsPour(e, p.lus, p.mode);
     let html = '<div class="poignee"></div><div class="a-gagner"><span class="a-gagner-mode">' + NOM_MODE[p.mode] + '</span>' +
-      (p.revision ? '<span class="a-gagner-texte">Révision, sans points</span>' : '<span class="a-gagner-texte">Si vous trouvez :</span><span class="a-gagner-pts">+' + pts + ' points</span>') + '</div><h2>Qui est-ce ?</h2>';
+      '<span class="a-gagner-texte">Si vous trouvez :</span><span class="a-gagner-pts">+' + pts + ' points</span></div><h2>Qui est-ce ?</h2>';
     if (p.mode === 'ecrire') {
       html += '<p class="sous">Tapez son nom. Dès 3 lettres, des noms vous sont proposés : touchez le bon.</p>' +
         '<form id="form-cash" autocomplete="off"><input class="champ" id="champ-cash" type="text" placeholder="Son nom…" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="done">' +
         '<div class="suggestions" id="suggestions" role="listbox" aria-label="Noms proposés"></div>' +
-        rappel(p) + '<button class="btn btn-plein" style="width:100%" type="submit" id="btn-valider" disabled>Valider</button></form>';
+        rappel() + '<button class="btn btn-plein" style="width:100%" type="submit" id="btn-valider" disabled>Valider</button></form>';
     } else {
       html += '<p class="sous">Touchez la bonne réponse.</p><div class="choix carre">' +
         p.choix.map((id) => '<button data-id="' + id + '">' + esc(PAR_ID[id].nom) + '</button>').join('') + '</div>' + rappel(p);
@@ -914,14 +888,13 @@
     const e = PAR_ID[r.id];
     $('#ecran').innerHTML =
       '<div class="fin-tete"><h2>Pas cette fois</h2><p class="reponse">C’était ' + esc(avecArticle(e)) + '.</p>' +
-      '<p>' + (r.revision ? 'Vous pourrez ' + (e.feminin ? 'la' : 'le') + ' revoir après ' + ATTENTE_RATEE + ' autres rencontres.' : (e.feminin ? 'Elle' : 'Il') + ' reviendra dans une prochaine rencontre.') + '</p>' +
-      (r.revision ? '<p>Révision : aucune vie perdue.</p>' : S.illimite ? '' : '<p class="vie-perdue">' + ico('coeur', 'petit') + 'Une vie en moins</p>') + '</div>' +
+      '<p>' + (e.feminin ? 'Elle' : 'Il') + ' reviendra dans une prochaine rencontre.</p>' +
+      (S.illimite ? '' : '<p class="vie-perdue">' + ico('coeur', 'petit') + 'Une vie en moins</p>') + '</div>' +
       '<div class="photo-fin"><img src="' + esc(e.photo) + '" alt="' + esc(e.nom) + '"></div>' +
       '<p class="credit">' + esc(e.nom) + (e.sci ? ' · <i>' + esc(e.sci) + '</i>' : '') + (e.credit ? ' · Photo : ' + esc(e.credit) : '') + '</p>' +
       blocApprendre(e, r.lus) +
-      '<div class="actions-fin pile-btn"><button class="btn btn-plein" id="btn-suite">Rencontre suivante</button>' + (r.revision ? boutonRates('Revoir un autre raté') : '') + '<button class="btn btn-lien" id="btn-voir-carnet">Voir le carnet</button><button class="btn btn-lien" id="btn-fin-accueil">Accueil</button></div>';
+      '<div class="actions-fin pile-btn"><button class="btn btn-plein" id="btn-suite">Rencontre suivante</button><button class="btn btn-lien" id="btn-voir-carnet">Voir le carnet</button><button class="btn btn-lien" id="btn-fin-accueil">Accueil</button></div>';
     $('#btn-suite').onclick = nouveauMystere;
-    brancherRates();
     $('#btn-voir-carnet').onclick = afficherCarnet;
     $('#btn-fin-accueil').onclick = versAccueil;
     window.scrollTo({ top: 0 });
@@ -1131,15 +1104,13 @@
     $('#ecran').innerHTML =
       '<div class="fin-tete"><h2>Trouvé !</h2><p class="reponse">C’était bien ' + esc(avecArticle(e)) + '.</p></div>' +
       htmlCarte(e) +
-      '<div class="gain">' + (r.revision ? '<span class="bulle">Révision, sans points</span><span class="bulle">' + NOM_MODE[r.mode] + '</span>'
-        : '<span class="bulle">+' + r.points + ' pts</span><span class="bulle">' + NOM_MODE[r.mode] + ' · ' + pointsBase(r.lus) + ' × ' + MULTI[r.mode] + '</span>') + '<span class="bulle">' + c.indicesLus + ' indice' + (c.indicesLus > 1 ? 's' : '') + ' lu' + (c.indicesLus > 1 ? 's' : '') + '</span>' +
-      (S.illimite || r.revision ? '' : '<span class="bulle vie-gardee">' + ico('coeur', 'petit') + 'Vie gardée</span>') + '</div>' +
+      '<div class="gain"><span class="bulle">+' + r.points + ' pts</span><span class="bulle">' + NOM_MODE[r.mode] + ' · ' + pointsBase(r.lus) + ' × ' + MULTI[r.mode] + '</span><span class="bulle">' + c.indicesLus + ' indice' + (c.indicesLus > 1 ? 's' : '') + ' lu' + (c.indicesLus > 1 ? 's' : '') + '</span>' +
+      (S.illimite ? '' : '<span class="bulle vie-gardee">' + ico('coeur', 'petit') + 'Vie gardée</span>') + '</div>' +
       '<div id="bloc-niveau"></div>' +
       (fait ? '<div class="section-titre" style="color:var(--dore)">' + ico('fait') + 'Le fait étonnant que vous avez manqué</div><div class="liste-indices"><div class="mini-indice fait"><p>' + esc(fait) + '</p></div></div>' : '') +
       blocApprendre(e, r.lus, fait) +
-      '<div class="actions-fin pile-btn"><button class="btn btn-plein" id="btn-suite">Rencontre suivante</button>' + (r.revision ? boutonRates('Revoir un autre raté') : '') + '<button class="btn btn-doux" id="btn-voir-fiche">Voir sa fiche complète</button><button class="btn btn-lien" id="btn-voir-carnet">Voir le carnet</button><button class="btn btn-lien" id="btn-fin-accueil">Accueil</button></div>';
+      '<div class="actions-fin pile-btn"><button class="btn btn-plein" id="btn-suite">Rencontre suivante</button><button class="btn btn-doux" id="btn-voir-fiche">Voir sa fiche complète</button><button class="btn btn-lien" id="btn-voir-carnet">Voir le carnet</button><button class="btn btn-lien" id="btn-fin-accueil">Accueil</button></div>';
     $('#btn-suite').onclick = nouveauMystere;
-    brancherRates();
     $('#btn-voir-carnet').onclick = afficherCarnet;
     $('#btn-fin-accueil').onclick = versAccueil;
     $('#btn-voir-fiche').onclick = () => afficherFiche(e, () => afficherTrouve(r));
@@ -1282,18 +1253,17 @@
   // Tout ce qui est ouvert est trouvé, mais pas tout le jeu : on le dit et on propose d'ouvrir la suite, même avant le niveau.
   function afficherOuvertEpuise() {
     $('#ecran').innerHTML = '<div class="vide-total"><h2>Tout est trouvé ici !</h2><p>Vous avez trouvé tous les animaux ouverts. Ouvrez la suite pour continuer.</p>' +
-      '<div class="pile-btn"><button class="btn btn-plein" id="btn-suite-ouvrir">Ouvrir la suite</button>' + boutonRates() + '<button class="btn btn-lien" id="btn-epuise-accueil">Accueil</button></div></div>';
+      '<div class="pile-btn"><button class="btn btn-plein" id="btn-suite-ouvrir">Ouvrir la suite</button><button class="btn btn-lien" id="btn-epuise-accueil">Accueil</button></div></div>';
     $('#btn-suite-ouvrir').onclick = () => ouvrirOuverture(versAccueil, true);
     $('#btn-epuise-accueil').onclick = versAccueil;
-    brancherRates();
     window.scrollTo({ top: 0 });
   }
 
   // ================= Abandon (29/11/2026, règle d'Aubin) =================
   // Pas de reprise : une rencontre pas finie est abandonnée (retour à l'accueil, page fermée ou rechargée).
-  // Abandonner coûte une vie (comme une rencontre ratée), sauf pendant une révision. L'espèce attend comme une ratée
+  // Abandonner coûte une vie (comme une rencontre ratée). L'espèce attend comme une ratée
   // avant de revenir (sinon on pourrait lire ses indices, abandonner et la retrouver aussitôt).
-  // Depuis le 22/12/2026, elle est aussi notée « vue » si un indice a été lu : elle rejoint « Revoir mes ratés ».
+  // Depuis le 22/12/2026, elle est aussi notée « vue » dans le carnet si un indice a été lu.
   // Quitter pendant l'annonce, avant le premier indice, ne coûte rien.
   function abandonner() {
     const p = S.partie; if (!p) return;
@@ -1303,7 +1273,7 @@
       const avant = S.carnet[p.id];
       S.carnet[p.id] = { etat: 'vu', date: new Date().toISOString(), fois: ((avant && avant.fois) || 0) + 1 };
     }
-    if (p.commence && !p.revision) perdreVie();
+    if (p.commence) perdreVie();
     S.partie = null;
     sauver(); majEntete();
   }
@@ -1311,7 +1281,7 @@
   function versAccueil() {
     if (S.partie && document.querySelector('.carte-indice')) {
       // deux touchers pour abandonner, pour ne pas perdre une vie par mégarde
-      if (Date.now() - abandonArme > 3000) { abandonArme = Date.now(); return bulle('Touchez encore le logo pour abandonner (' + (S.partie.revision ? 'aucune vie perdue' : 'une vie perdue') + ')'); }
+      if (Date.now() - abandonArme > 3000) { abandonArme = Date.now(); return bulle('Touchez encore le logo pour abandonner (une vie perdue)'); }
       abandonArme = 0;
     }
     abandonner();
@@ -1341,10 +1311,9 @@
       '<span class="accueil-recharge" id="acc-recharge">' + (S.illimite ? 'Vies illimitées' : plein ? 'Réserve pleine' : 'Prochaine vie dans <b id="compte-a-rebours">' + chrono(prochaineVieMs()) + '</b>') + '</span></button>' +
       '<div class="pile-btn accueil-menu">' + jouer + ouQuoi +
       '<button class="btn btn-doux accueil-carnet" id="acc-carnet">' + ico('carnet') + '<span class="accueil-carnet-txt">Mon carnet<span class="barre"><span style="width:' + (100 * nT / ESP.length) + '%"></span></span></span><b>' + nT + ' / ' + ESP.length + '</b></button>' +
-      '<div class="accueil-bas">' + lienRates() + '<button class="btn btn-lien" id="acc-options">' + ico('options', 'petit') + 'Options</button></div></div>' +
+      '<div class="accueil-bas"><button class="btn btn-lien" id="acc-options">' + ico('options', 'petit') + 'Options</button></div></div>' +
       '</div>';
     $('#acc-jouer').onclick = nouveauMystere;
-    brancherRates();
     if ($('#btn-ouvrir')) $('#btn-ouvrir').onclick = () => ouvrirOuverture(afficherAccueil);
     $('#acc-ou').onclick = ouvrirChoixOu;
     $('#acc-quoi').onclick = ouvrirChoixQuoi;
@@ -1631,6 +1600,8 @@
     }
     // nettoie une sauvegarde qui viserait une espèce disparue du lot
     if (S.partie && !PAR_ID[S.partie.id]) S.partie = null;
+    // « Revoir mes ratés » est retiré (22/12/2026) : une révision laissée en cours dans une ancienne sauvegarde s'efface, sans coûter de vie
+    if (S.partie && S.partie.revision) S.partie = null;
     lireProgression();
     abandonner();                               // pas de reprise : une rencontre laissée en cours est abandonnée
     majVies();
@@ -1641,6 +1612,6 @@
 
   // Accès pour les essais (console du navigateur) : Bestio.etat()
   window.Bestio = { etat: () => JSON.parse(JSON.stringify(S)), especes: () => ESP, reglages: { VIES_MAX, RECHARGE_MIN, PRIX_VIE },
-    progression: { tirer, estOuverte, niveau: niveauJoueur, animauxPour, aFaire: ouverturesAFaire, enCours: ouvertureEnCours, restantes: ouverturesRestantes, ceQuOuvre, continentDe, ratesPrets } };
+    progression: { tirer, estOuverte, niveau: niveauJoueur, animauxPour, aFaire: ouverturesAFaire, enCours: ouvertureEnCours, restantes: ouverturesRestantes, ceQuOuvre, continentDe } };
   demarrer();
 })();
