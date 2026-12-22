@@ -509,3 +509,11 @@ body.en-ouverture { overflow: hidden; }
 .etoiles .ico { width: 15px; height: 15px; color: var(--encre-douce); stroke-width: 1.4; }
 .etoiles .ico.pleine { color: var(--dore); fill: var(--dore); }
 @media (prefers-reduced-motion: reduce) { .niveau .barre div { transition: none; } .niveau .niveau-passe { animation: none; } }
+
+/* ===== Partager, donner son avis, explication du premier lancement (22/12/2026) ===== */
+.option-liens { display: grid; gap: 8px; }
+.option-liens .oq { text-decoration: none; }
+.option-liens .ico { color: var(--vert); }
+.aide-lignes { list-style: none; margin: 14px 0 22px; padding: 0; display: grid; gap: 14px; }
+.aide-lignes li { display: flex; align-items: flex-start; gap: 12px; font-size: 16px; line-height: 1.4; }
+.aide-lignes .ico { color: var(--vert); }

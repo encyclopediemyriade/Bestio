@@ -5,7 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bestio · Qui suis-je ?</title>
 <meta name="theme-color" content="#EEF0EA">
-<meta name="description" content="Une rencontre, une piste d’indices : qui suis-je ?">
+<meta name="description" content="Devinez l’animal en quelques indices.">
+<!-- La carte d'aperçu du lien (WhatsApp, Facebook, Messenger…) : adresses complètes obligatoires, avec le B majuscule -->
+<meta property="og:title" content="Bestio · Qui suis-je ?">
+<meta property="og:description" content="Devinez l’animal en quelques indices.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:site_name" content="Bestio">
+<meta property="og:url" content="https://encyclopediemyriade.github.io/Bestio/">
+<meta property="og:image" content="https://encyclopediemyriade.github.io/Bestio/icones/apercu.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Le logo Bestio sur fond vert : Qui suis-je ? Devinez l’animal en quelques indices.">
+<meta name="twitter:card" content="summary_large_image">
 <!-- Installation sur l'écran d'accueil (utile en ligne ; sans effet quand on double-clique sur la page) -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icones/bestio.svg">
@@ -16,7 +29,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=f3bd74a715">
+<link rel="stylesheet" href="style.css?v=288462d7f2">
 <script>
   // Le thème est posé avant l'affichage, pour éviter un éclair blanc en thème foncé.
   try { if (localStorage.getItem('bestio-theme') === 'fonce') document.documentElement.dataset.theme = 'fonce'; } catch (e) {}
@@ -56,7 +69,7 @@
 
 <script src="donnees.js?v=c82f15dc6b"></script>
 <script src="notoriete.js?v=189db7e240"></script>
-<script src="jeu.js?v=bdf386f93c"></script>
+<script src="jeu.js?v=7ade4b89d0"></script>
 <script>
   // Jeu hors connexion : seulement sur le site en ligne (https), jamais en double-cliquant sur la page.
   if ('serviceWorker' in navigator && location.protocol === 'https:') {

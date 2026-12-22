@@ -18,13 +18,13 @@
   const ATTENTE_RATEE = 3;                            // une espèce ratée revient après 3 autres mystères
   // Vies (29/11/2026, revu le 02/12/2026) : une rencontre ratée ou abandonnée coûte une vie ; trouver l'animal n'en coûte pas.
   // Une vie revient tous les quarts d'heure. Il faut au moins une vie pour lancer une rencontre.
-  const VIES_MAX = 3;                                 // réserve maximale (5 jusqu'au 02/12/2026 : trouver ne coûte plus de vie)
+  const VIES_MAX = 5;                                 // réserve maximale (3 du 02 au 22/12/2026)
   const RECHARGE_MIN = 15;                            // minutes pour regagner une vie
   const PRIX_VIE = 30;                                // points pour acheter une vie (jamais d'argent réel)
   // Tirage selon la rareté (29/11/2026) : une rare sort rarement. Poids d'une espèce dans le tirage :
   const POIDS_TIRAGE = { commun: 1, rare: 0.45, epique: 0.2, legendaire: 0.07 };
   const GARANTIE_RARE = 8;                            // au plus 8 mystères de suite sans Rare (ou mieux) : le 8e en sera une
-  const VERSION = '0.8.1 · 22/12/2026';                 // affichée dans les options ; 5 touchers rapides = vies illimitées (code de triche pour les essais)
+  const VERSION = '0.9 · 22/12/2026';                 // affichée dans les options ; 5 touchers rapides = vies illimitées (code de triche pour les essais)
                                                       // à changer avec : python Outils\changer_version.py 0.4
   // La progression (22/12/2026, choix d'Aubin) : le niveau vient du nombre d'animaux trouvés, et chaque niveau ouvre quelque chose.
   // On peut changer ces six lignes après avoir joué : ce qui est déjà ouvert chez un joueur ne se referme jamais.
@@ -40,6 +40,12 @@
   const NIVEAU_PEU_CONNUS = 8;                        // à partir de ce niveau : tous les animaux
   const PARTS_CONNUS = [0.35, 0.35, 0.30];            // et alors, la part de très connus, de connus et de peu connus dans les rencontres
   const NOMS_CONNUS = { 1: 'Très connu', 2: 'Connu', 3: 'Peu connu' };   // ce que dit l'annonce
+  // Partager et donner son avis (22/12/2026)
+  const LIEN_JEU = 'https://encyclopediemyriade.github.io/Bestio/';   // l'adresse envoyée par « Partager » (B majuscule)
+  // LIEN_AVIS : l'adresse du formulaire, entre les deux ' ; vide : « Donner mon avis » ne s'affiche pas.
+  // C'est le formulaire de Myriade (Tally), ouvert sur « Votre remarque sur le jeu » et avec la mention « Bestio ».
+  const LIEN_AVIS = 'https://tally.so/embed/db0Rzo?hideTitle=1&endroit=jeu&version=Bestio';
+                                                      // jamais d'adresse mail ici : ce fichier est public
   const TERRITOIRE = 'des Alpes';                    // le lot 1 ; le mystère du jour par territoire viendra à l'étape 4
   const GROUPES = {
     Mammiferes: { nom: 'Mammifère', depart: 'Un mammifère', les: 'Les mammifères', tous: 'Tous les mammifères', couleur: '#A4532E' },
@@ -88,6 +94,7 @@
     cadenas: '<rect x="5.5" y="11" width="13" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',
     options: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     oeil: '<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>',
+    partager: '<circle cx="17.5" cy="5.5" r="2.5"/><circle cx="6.5" cy="12" r="2.5"/><circle cx="17.5" cy="18.5" r="2.5"/><path d="M8.7 10.7l6.6-3.9M8.7 13.3l6.6 3.9"/>',
     retour: '<path d="M9 5L3 11l6 6"/><path d="M3 11h11a6 6 0 0 1 0 12h-2"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
     tourner: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/>'
@@ -96,7 +103,7 @@
   function ico(nom, cls) { return '<svg class="ico ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICONES[nom] || ICONES.fait) + '</svg>'; }
 
   // ================= Sauvegarde (clés propres à Bestio) =================
-  const CLES = { carnet: 'bestio-carnet', points: 'bestio-points', theme: 'bestio-theme', partie: 'bestio-partie', attente: 'bestio-attente', compteur: 'bestio-compteur', nouveau: 'bestio-nouveau', dernier: 'bestio-dernier', vies: 'bestio-vies', illimite: 'bestio-illimite', sansRare: 'bestio-sans-rare', lieux: 'bestio-lieux', ou: 'bestio-ou', quoi: 'bestio-quoi', ouverts: 'bestio-ouverts', etoiles: 'bestio-etoiles' };
+  const CLES = { carnet: 'bestio-carnet', points: 'bestio-points', theme: 'bestio-theme', partie: 'bestio-partie', attente: 'bestio-attente', compteur: 'bestio-compteur', nouveau: 'bestio-nouveau', dernier: 'bestio-dernier', vies: 'bestio-vies', illimite: 'bestio-illimite', sansRare: 'bestio-sans-rare', lieux: 'bestio-lieux', ou: 'bestio-ou', quoi: 'bestio-quoi', ouverts: 'bestio-ouverts', etoiles: 'bestio-etoiles', aide: 'bestio-aide' };
   function lire(cle, defaut) { try { const v = localStorage.getItem(cle); return v === null ? defaut : JSON.parse(v); } catch (e) { return defaut; } }
   function ecrire(cle, val) { try { localStorage.setItem(cle, JSON.stringify(val)); } catch (e) { /* stockage indisponible : on joue sans sauvegarde */ } }
 
@@ -116,7 +123,8 @@
     ou: lire(CLES.ou, null),              // « Où » (20/12/2026) : 'tout', 'c:<continent>' ou 'l:<lieu>'
     quoi: lire(CLES.quoi, 'tout'),        // « Quoi » (20/12/2026) : 'tout', 'g:<grand groupe>' ou 'f:<famille du joueur>'
     ouverts: lire(CLES.ouverts, null),    // { familles, continents, faites: nombre d'ouvertures déjà choisies, propose: familles proposées en ce moment }
-    etoiles: lire(CLES.etoiles, {})       // famille du joueur -> meilleur nombre d'étoiles atteint
+    etoiles: lire(CLES.etoiles, {}),      // famille du joueur -> meilleur nombre d'étoiles atteint
+    aide: lire(CLES.aide, false)          // l'explication du premier lancement a été vue (ou n'a plus lieu d'être)
   };
   if (!Array.isArray(S.lieux)) S.lieux = [];
   if (!S.vies || typeof S.vies.n !== 'number') S.vies = { n: VIES_MAX, depuis: Date.now() };
@@ -590,6 +598,23 @@
       if (document.querySelector('.accueil')) afficherAccueil(true);     // sans fermer un menu ou un choix ouvert
       if ($('#vies').classList.contains('ouverte')) ouvrirVies();
     }
+  }
+
+  // L'explication du premier lancement (22/12/2026) : une seule fois, pour un joueur tout neuf.
+  // Elle s'ouvre au premier « Nouvelle rencontre » ; la rencontre commence après « C'est parti ».
+  function jouerDepuisAccueil() {
+    if (S.aide) return nouveauMystere();
+    const f = $('#feuille');
+    f.classList.remove('feuille-menu');
+    f.innerHTML = '<div class="poignee"></div><h2>Comment jouer</h2>' +
+      '<ul class="aide-lignes">' +
+      '<li>' + ico('signe') + '<span>Lisez les indices un par un et trouvez l’animal.</span></li>' +
+      '<li>' + ico('fait') + '<span>Moins vous en lisez, plus vous gagnez de points.</span></li>' +
+      '<li>' + ico('coeur') + '<span>Vous n’avez qu’un seul essai : une erreur coûte une vie.</span></li></ul>' +
+      '<div class="pile-btn"><button class="btn btn-plein" id="btn-parti">C’est parti</button></div>';
+    $('#btn-parti').onclick = () => { S.aide = true; sauver(); fermerFeuille('feuille'); nouveauMystere(); };
+    $('#voile-feuille').onclick = () => fermerFeuille('feuille');     // refermée sans « C'est parti » : rien ne commence, elle reviendra
+    ouvrirFeuille('feuille');
   }
 
   function nouveauMystere() {
@@ -1098,6 +1123,31 @@
     return e.faits.find((f) => !lusTextes.includes(f)) || null;
   }
 
+  // ================= Partager (22/12/2026) =================
+  // Le message ne donne jamais le nom de l'animal.
+  function messageTrouve(r) {
+    const rar = PAR_ID[r.id].rarete;
+    return 'J’ai trouvé un animal' + (rar && rar !== 'commun' ? ' ' + RARETES[rar].nom.toLowerCase() : '') + ' en ' + pluriel(r.lus, 'indice') + ' sur Bestio. À vous !';
+  }
+  // Le partage du téléphone ; s'il n'existe pas ou ne marche pas, le message et le lien sont copiés.
+  async function partager(message) {
+    if (navigator.share) {
+      try { await navigator.share({ text: message, url: LIEN_JEU }); return; }
+      catch (er) { if (er && (er.name === 'AbortError' || er.name === 'InvalidStateError')) return; }   // annulé, ou partage déjà ouvert : rien à dire
+    }
+    bulle(await copier(message + ' ' + LIEN_JEU) ? 'Lien copié' : 'Copie impossible sur cet appareil');
+  }
+  async function copier(texte) {
+    try { await navigator.clipboard.writeText(texte); return true; } catch (er) { /* on essaie l'ancienne méthode */ }
+    const z = document.createElement('textarea');
+    z.value = texte; z.setAttribute('readonly', ''); z.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(z); z.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (er) { /* rien */ }
+    z.remove();
+    return ok;
+  }
+
   function afficherTrouve(r) {
     const e = PAR_ID[r.id], c = S.carnet[e.id];
     const fait = faitManque(e, r.lus);
@@ -1109,8 +1159,9 @@
       '<div id="bloc-niveau"></div>' +
       (fait ? '<div class="section-titre" style="color:var(--dore)">' + ico('fait') + 'Le fait étonnant que vous avez manqué</div><div class="liste-indices"><div class="mini-indice fait"><p>' + esc(fait) + '</p></div></div>' : '') +
       blocApprendre(e, r.lus, fait) +
-      '<div class="actions-fin pile-btn"><button class="btn btn-plein" id="btn-suite">Rencontre suivante</button><button class="btn btn-doux" id="btn-voir-fiche">Voir sa fiche complète</button><button class="btn btn-lien" id="btn-voir-carnet">Voir le carnet</button><button class="btn btn-lien" id="btn-fin-accueil">Accueil</button></div>';
+      '<div class="actions-fin pile-btn"><button class="btn btn-plein" id="btn-suite">Rencontre suivante</button><button class="btn btn-doux" id="btn-voir-fiche">Voir sa fiche complète</button><button class="btn btn-lien" id="btn-partager">' + ico('partager', 'petit') + 'Partager</button><button class="btn btn-lien" id="btn-voir-carnet">Voir le carnet</button><button class="btn btn-lien" id="btn-fin-accueil">Accueil</button></div>';
     $('#btn-suite').onclick = nouveauMystere;
+    $('#btn-partager').onclick = () => partager(messageTrouve(r));
     $('#btn-voir-carnet').onclick = afficherCarnet;
     $('#btn-fin-accueil').onclick = versAccueil;
     $('#btn-voir-fiche').onclick = () => afficherFiche(e, () => afficherTrouve(r));
@@ -1313,7 +1364,7 @@
       '<button class="btn btn-doux accueil-carnet" id="acc-carnet">' + ico('carnet') + '<span class="accueil-carnet-txt">Mon carnet<span class="barre"><span style="width:' + (100 * nT / ESP.length) + '%"></span></span></span><b>' + nT + ' / ' + ESP.length + '</b></button>' +
       '<div class="accueil-bas"><button class="btn btn-lien" id="acc-options">' + ico('options', 'petit') + 'Options</button></div></div>' +
       '</div>';
-    $('#acc-jouer').onclick = nouveauMystere;
+    $('#acc-jouer').onclick = jouerDepuisAccueil;
     if ($('#btn-ouvrir')) $('#btn-ouvrir').onclick = () => ouvrirOuverture(afficherAccueil);
     $('#acc-ou').onclick = ouvrirChoixOu;
     $('#acc-quoi').onclick = ouvrirChoixQuoi;
@@ -1548,6 +1599,8 @@
       const blocLieux = '';
       f.innerHTML = '<div class="poignee"></div><h2>Options</h2><p class="sous">Réglages enregistrés sur cet appareil.</p>' +
         '<div class="option"><div class="option-nom">Thème</div><div class="segment"><button data-theme="clair" class="' + (S.theme !== 'fonce' ? 'actif' : '') + '">Clair</button><button data-theme="fonce" class="' + (S.theme === 'fonce' ? 'actif' : '') + '">Foncé</button></div></div>' + blocLieux +
+        '<div class="option option-liens"><button class="oq" id="opt-partager"><span class="oq-v">Partager Bestio</span>' + ico('partager') + '</button>' +
+        (LIEN_AVIS ? '<a class="oq" id="opt-avis" href="' + esc(LIEN_AVIS) + '" target="_blank" rel="noopener"><span class="oq-v">Donner mon avis</span><span class="oq-fl" aria-hidden="true">›</span></a>' : '') + '</div>' +
         '<div class="option"><div class="option-nom">Ma partie</div><p class="petit-texte" style="margin:0 0 8px">' + Object.values(S.carnet).filter((c) => c.etat === 'trouve').length + ' carte(s) · ' + S.points + ' points · ' + S.compteur + ' rencontre(s) jouée(s)</p>' +
         '<button class="btn btn-danger ' + (arme ? 'armee' : '') + '" id="btn-effacer">' + (arme ? 'Toucher encore pour tout effacer' : 'Recommencer à zéro') + '</button></div>' +
         '<p class="petit-texte">Données : ' + esc(SOURCE) + '</p>' +
@@ -1555,10 +1608,12 @@
         '<p class="petit-texte version" id="version">Bestio · version ' + VERSION + (S.illimite ? ' · vies illimitées' : '') + '</p>' +
         '<div class="pile-btn"><button class="btn btn-doux" id="btn-fermer-options">Fermer</button></div>';
       f.querySelectorAll('.segment button').forEach((b) => { b.onclick = () => { S.theme = b.dataset.theme; appliquerTheme(); sauver(); dessiner(); }; });
+      $('#opt-partager').onclick = () => partager('Bestio : devinez l’animal en quelques indices.');
       $('#btn-effacer').onclick = () => {
         if (!arme) { arme = true; return dessiner(); }
         S.carnet = {}; S.points = 0; S.partie = null; S.attente = {}; S.compteur = 0; S.nouveau = null; S.dernier = null; S.sansRare = 0;
         S.ouverts = null; S.etoiles = {}; lireProgression();
+        S.aide = true;                                                // l'explication du premier lancement ne revient pas
         S.vies = { n: VIES_MAX, depuis: Date.now() };
         sauver(); majEntete(); fermerFeuille('options'); afficherAccueil();
       };
@@ -1598,6 +1653,8 @@
       $('#ecran').innerHTML = '<div class="vide-total"><h2>Données introuvables</h2><p>Le fichier <b>Jeu/donnees.js</b> manque. Dans le dossier Bestio, lancez :<br><code>python Outils\\preparer_jeu.py</code></p></div>';
       return;
     }
+    // un joueur qui a déjà joué ne voit jamais l'explication du premier lancement
+    if (S.compteur > 0 || Object.keys(S.carnet).length) S.aide = true;
     // nettoie une sauvegarde qui viserait une espèce disparue du lot
     if (S.partie && !PAR_ID[S.partie.id]) S.partie = null;
     // « Revoir mes ratés » est retiré (22/12/2026) : une révision laissée en cours dans une ancienne sauvegarde s'efface, sans coûter de vie
