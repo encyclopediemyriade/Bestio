@@ -1,5 +1,5 @@
 /* Bestio · page jouable (étape 3)
-   Accueil (le menu), mystère (un indice à la fois), réponse duo / carré / cash, raté (règle B),
+   Accueil (le menu, avec le choix « Où » et « Quoi »), mystère (un indice à la fois), réponse « Choisir » / « Écrire », raté (règle B),
    trouvé (secousse, « paf », fête selon la rareté), carnet, thème clair ou foncé. */
 (function () {
   'use strict';
@@ -9,8 +9,12 @@
   // (window.BESTIO_MEDIAS est posé par Outils/preparer_publication.py dans Site/donnees.js).
   const EN_LIGNE = !!window.BESTIO_EN_LIGNE;
   const CHEMIN_FFS = window.BESTIO_MEDIAS || '../../FFS/Code/';
-  const MULTI = { duo: 1, carre: 2, cash: 3 };
-  const NOM_MODE = { duo: 'Duo', carre: 'Carré', cash: 'Cash' };
+  // Deux façons de répondre (20/12/2026, choix d'Aubin) : « Choisir » parmi 4 noms (×1) ou « Écrire » son nom (×2).
+  // Le Duo est supprimé. duo / carre / cash ne servent plus qu'à afficher les cartes gagnées avant (et une réponse commencée avant).
+  const MULTI = { choisir: 1, ecrire: 2, duo: 1, carre: 2, cash: 3 };
+  const NOM_MODE = { choisir: 'Choisir', ecrire: 'Écrire', duo: 'Duo', carre: 'Carré', cash: 'Cash' };
+  const NB_CHOIX = 4;                                 // noms proposés dans « Choisir » (la bonne réponse comprise)
+  const SUGGESTIONS_MAX = 6;                          // « Écrire » : noms proposés dès 3 lettres (même grand groupe, choix B du 30/11)
   const ATTENTE_RATEE = 3;                            // une espèce ratée revient après 3 autres mystères
   // Vies (29/11/2026, revu le 02/12/2026) : une rencontre ratée ou abandonnée coûte une vie ; trouver l'animal n'en coûte pas.
   // Une vie revient tous les quarts d'heure. Il faut au moins une vie pour lancer une rencontre.
@@ -20,14 +24,22 @@
   // Tirage selon la rareté (29/11/2026) : une rare sort rarement. Poids d'une espèce dans le tirage :
   const POIDS_TIRAGE = { commun: 1, rare: 0.45, epique: 0.2, legendaire: 0.07 };
   const GARANTIE_RARE = 8;                            // au plus 8 mystères de suite sans Rare (ou mieux) : le 8e en sera une
-  const VERSION = '0.5 · 02/12/2026';                 // affichée dans les options ; 5 touchers rapides = vies illimitées (code de triche pour les essais)
+  const VERSION = '0.7 · 22/12/2026';                 // affichée dans les options ; 5 touchers rapides = vies illimitées (code de triche pour les essais)
                                                       // à changer avec : python Outils\changer_version.py 0.4
+  // La progression (22/12/2026, choix d'Aubin) : le niveau vient du nombre d'animaux trouvés, et chaque niveau ouvre quelque chose.
+  // On peut changer ces six lignes après avoir joué : ce qui est déjà ouvert chez un joueur ne se referme jamais.
+  const PAS_NIVEAUX = [3, 4, 5, 6, 8, 10, 12];        // animaux à trouver pour passer au niveau 2, puis 3, 4, 5, 6, 7 et 8
+  const PAS_SUIVANT = 15;                             // ensuite, autant d'animaux pour chaque niveau
+  const NIVEAUX_CONTINENT = [4, 8, 12, 16];           // ces niveaux ouvrent un continent ; les autres ouvrent une famille
+  const FAMILLES_DEPART = ['felins', 'canides', 'gros', 'rapaces', 'ruminants', 'primates'];   // noms courts de la table FAMILLES, plus bas
+  const CONTINENTS_DEPART = ['Europe', 'Afrique'];    // noms de la table CONTINENTS, plus bas
+  const NB_FAMILLES_PROPOSEES = 2;                    // familles au choix à chaque ouverture
   const TERRITOIRE = 'des Alpes';                    // le lot 1 ; le mystère du jour par territoire viendra à l'étape 4
   const GROUPES = {
-    Mammiferes: { nom: 'Mammifère', depart: 'Un mammifère', couleur: '#A4532E' },
-    Oiseaux: { nom: 'Oiseau', depart: 'Un oiseau', couleur: '#4E7A35' },
-    Amphibiens: { nom: 'Amphibien', depart: 'Un amphibien', couleur: '#2C7A6E' },
-    Reptiles: { nom: 'Reptile', depart: 'Un reptile', couleur: '#7D6A2A' }
+    Mammiferes: { nom: 'Mammifère', depart: 'Un mammifère', les: 'Les mammifères', tous: 'Tous les mammifères', couleur: '#A4532E' },
+    Oiseaux: { nom: 'Oiseau', depart: 'Un oiseau', les: 'Les oiseaux', tous: 'Tous les oiseaux', couleur: '#4E7A35' },
+    Amphibiens: { nom: 'Amphibien', depart: 'Un amphibien', les: 'Les amphibiens', tous: 'Tous les amphibiens', couleur: '#2C7A6E' },
+    Reptiles: { nom: 'Reptile', depart: 'Un reptile', les: 'Les reptiles', tous: 'Tous les reptiles', couleur: '#7D6A2A' }
   };
   const RARETES = {
     commun: { nom: 'Commun', couleur: '#FFFFFF', secousse: 500, ampli: 3 },
@@ -67,6 +79,7 @@
     coeur: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/>',
     sablier: '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>',
     carnet: '<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7.5h6M9 11h4"/>',
+    cadenas: '<rect x="5.5" y="11" width="13" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',
     options: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     oeil: '<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>',
     retour: '<path d="M9 5L3 11l6 6"/><path d="M3 11h11a6 6 0 0 1 0 12h-2"/>',
@@ -77,7 +90,7 @@
   function ico(nom, cls) { return '<svg class="ico ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICONES[nom] || ICONES.fait) + '</svg>'; }
 
   // ================= Sauvegarde (clés propres à Bestio) =================
-  const CLES = { carnet: 'bestio-carnet', points: 'bestio-points', theme: 'bestio-theme', partie: 'bestio-partie', attente: 'bestio-attente', compteur: 'bestio-compteur', nouveau: 'bestio-nouveau', dernier: 'bestio-dernier', vies: 'bestio-vies', illimite: 'bestio-illimite', sansRare: 'bestio-sans-rare', lieux: 'bestio-lieux' };
+  const CLES = { carnet: 'bestio-carnet', points: 'bestio-points', theme: 'bestio-theme', partie: 'bestio-partie', attente: 'bestio-attente', compteur: 'bestio-compteur', nouveau: 'bestio-nouveau', dernier: 'bestio-dernier', vies: 'bestio-vies', illimite: 'bestio-illimite', sansRare: 'bestio-sans-rare', lieux: 'bestio-lieux', ou: 'bestio-ou', quoi: 'bestio-quoi', ouverts: 'bestio-ouverts', etoiles: 'bestio-etoiles' };
   function lire(cle, defaut) { try { const v = localStorage.getItem(cle); return v === null ? defaut : JSON.parse(v); } catch (e) { return defaut; } }
   function ecrire(cle, val) { try { localStorage.setItem(cle, JSON.stringify(val)); } catch (e) { /* stockage indisponible : on joue sans sauvegarde */ } }
 
@@ -93,7 +106,11 @@
     vies: lire(CLES.vies, null),         // { n: vies en réserve, depuis: début de la recharge en cours (ms) }
     illimite: lire(CLES.illimite, false), // code de triche : vies illimitées
     sansRare: lire(CLES.sansRare, 0),     // mystères tirés de suite sans Rare ou mieux
-    lieux: lire(CLES.lieux, [])           // filtre par lieux (options) : les lieux décochés ; vide = tous les lieux
+    lieux: lire(CLES.lieux, []),          // ancien filtre par lieux des options (02/12/2026) : ne sert plus qu'à reprendre le choix (voir lireChoixAccueil)
+    ou: lire(CLES.ou, null),              // « Où » (20/12/2026) : 'tout', 'c:<continent>' ou 'l:<lieu>'
+    quoi: lire(CLES.quoi, 'tout'),        // « Quoi » (20/12/2026) : 'tout', 'g:<grand groupe>' ou 'f:<famille du joueur>'
+    ouverts: lire(CLES.ouverts, null),    // { familles, continents, faites: nombre d'ouvertures déjà choisies, propose: familles proposées en ce moment }
+    etoiles: lire(CLES.etoiles, {})       // famille du joueur -> meilleur nombre d'étoiles atteint
   };
   if (!Array.isArray(S.lieux)) S.lieux = [];
   if (!S.vies || typeof S.vies.n !== 'number') S.vies = { n: VIES_MAX, depuis: Date.now() };
@@ -128,6 +145,100 @@
     return (e.feminin ? 'la ' : 'le ') + debut;
   }
 
+  // ================= Familles du joueur et continents (20/12/2026, choix d'Aubin) =================
+  // Le menu « Quoi » : le grand groupe, puis, si on veut, une famille du joueur (choix C).
+  // Les 221 familles scientifiques des fiches (colonne famille_jeu) sont rangées ici dans 29 familles simples.
+  // À RELIRE (choix de Claude). Une famille scientifique absente de la table va dans « Autres … » et la console le signale :
+  // l'ajouter ici quand un nouveau lot en apporte une.
+  // « un » : ce que dit l'annonce quand le joueur a choisi cette famille (choix A : « Un félin d'Afrique de l'Est »).
+  const FAMILLES = {
+    rapaces:     { groupe: 'Oiseaux', nom: 'Rapaces', un: 'Un rapace', aide: 'aigles, faucons, vautours, chouettes' },
+    eau:         { groupe: 'Oiseaux', nom: 'Oiseaux d’eau', un: 'Un oiseau d’eau', aide: 'canards, oies, foulques, grèbes' },
+    echassiers:  { groupe: 'Oiseaux', nom: 'Échassiers', un: 'Un échassier', aide: 'hérons, cigognes, ibis, grues, flamants' },
+    rivage:      { groupe: 'Oiseaux', nom: 'Oiseaux de rivage', un: 'Un oiseau de rivage', aide: 'vanneaux, chevaliers, échasses' },
+    mer:         { groupe: 'Oiseaux', nom: 'Oiseaux de mer', un: 'Un oiseau de mer', aide: 'mouettes, albatros, pélicans, cormorans, manchots' },
+    marcheurs:   { groupe: 'Oiseaux', nom: 'Poules, tétras et coureurs', un: 'Un oiseau marcheur', aide: 'faisans, pintades, autruches, kiwis' },
+    pigeons:     { groupe: 'Oiseaux', nom: 'Pigeons', un: 'Un pigeon', aide: 'pigeons, tourterelles' },
+    coucous:     { groupe: 'Oiseaux', nom: 'Coucous', un: 'Un coucou', aide: 'coucous, coucals' },
+    perroquets:  { groupe: 'Oiseaux', nom: 'Perroquets', un: 'Un perroquet', aide: 'perruches, cacatoès, aras' },
+    vol:         { groupe: 'Oiseaux', nom: 'Hirondelles, martinets et colibris', un: 'Un as du vol', aide: 'hirondelles, martinets, colibris' },
+    couleurs:    { groupe: 'Oiseaux', nom: 'Martins-pêcheurs et cousins', un: 'Un martin-pêcheur ou un cousin', aide: 'guêpiers, rolliers, calaos, huppes' },
+    pics:        { groupe: 'Oiseaux', nom: 'Pics et toucans', un: 'Un pic ou un toucan', aide: 'pics, toucans, barbus' },
+    passereaux:  { groupe: 'Oiseaux', nom: 'Passereaux', un: 'Un passereau', aide: 'petits oiseaux chanteurs, corbeaux, étourneaux' },
+    felins:      { groupe: 'Mammiferes', nom: 'Félins', un: 'Un félin', aide: 'lions, léopards, chats sauvages' },
+    canides:     { groupe: 'Mammiferes', nom: 'Loups, renards et hyènes', un: 'Un canidé ou une hyène', aide: 'loups, renards, chacals, hyènes' },
+    ours:        { groupe: 'Mammiferes', nom: 'Ours', un: 'Un ours', aide: 'ours' },
+    petits_carn: { groupe: 'Mammiferes', nom: 'Petits carnivores', un: 'Un petit carnivore', aide: 'belettes, loutres, mangoustes, ratons' },
+    primates:    { groupe: 'Mammiferes', nom: 'Singes et lémuriens', un: 'Un primate', aide: 'singes, grands singes, lémuriens' },
+    ruminants:   { groupe: 'Mammiferes', nom: 'Cerfs, antilopes et bovins', un: 'Un ruminant', aide: 'cerfs, antilopes, buffles, girafes, chamois' },
+    gros:        { groupe: 'Mammiferes', nom: 'Éléphants, rhinocéros, zèbres et sangliers', un: 'Un gros mammifère', aide: 'aussi hippopotames, tapirs, pécaris' },
+    marsupiaux:  { groupe: 'Mammiferes', nom: 'Kangourous et marsupiaux', un: 'Un marsupial', aide: 'kangourous, koalas, wombats, opossums' },
+    rongeurs:    { groupe: 'Mammiferes', nom: 'Rongeurs et lapins', un: 'Un rongeur ou un lapin', aide: 'écureuils, castors, lièvres' },
+    chauves:     { groupe: 'Mammiferes', nom: 'Chauves-souris', un: 'Une chauve-souris', aide: 'chauves-souris, roussettes' },
+    aquatiques:  { groupe: 'Mammiferes', nom: 'Baleines, dauphins et phoques', un: 'Un mammifère aquatique', aide: 'aussi otaries, lamantins' },
+    etonnants:   { groupe: 'Mammiferes', nom: 'Fourmiliers, paresseux et curiosités', un: 'Un mammifère étonnant', aide: 'tatous, pangolins, ornithorynque, hérisson' },
+    grenouilles: { groupe: 'Amphibiens', nom: 'Grenouilles et crapauds', un: 'Une grenouille ou un crapaud', aide: 'grenouilles, crapauds, alyte' },
+    salamandres: { groupe: 'Amphibiens', nom: 'Salamandres et tritons', un: 'Une salamandre ou un triton', aide: 'salamandres, tritons' },
+    lezards:     { groupe: 'Reptiles', nom: 'Lézards', un: 'Un lézard', aide: 'lézards, orvet' },
+    serpents:    { groupe: 'Reptiles', nom: 'Serpents', un: 'Un serpent', aide: 'vipères, couleuvres' }
+  };
+  const FAMILLE_DE = (() => {
+    const t = {
+      rapaces: 'Accipitridae Falconidae Pandionidae Sagittariidae Cathartidae Strigidae Tytonidae|Rapaces des campagnes|Rapaces des sommets|Rapaces nocturnes',
+      eau: 'Anatidae Anseranatidae Anhimidae Heliornithidae Rallidae Podicipedidae Gaviidae Jacanidae',
+      echassiers: 'Ardeidae Ciconiidae Threskiornithidae Scopidae Gruidae Aramidae Phoenicopteridae',
+      rivage: 'Charadriidae Scolopacidae Haematopodidae Recurvirostridae Burhinidae Dromadidae',
+      mer: 'Laridae Diomedeidae Procellariidae Sulidae Fregatidae Phaethontidae Spheniscidae Pelecanidae Phalacrocoracidae Anhingidae',
+      marcheurs: 'Phasianidae Numididae Cracidae Megapodiidae Struthionidae Dromaiidae Apterygidae Otididae Cariamidae Tinamidae Opisthocomidae Odontophoridae Pteroclididae|Coqs de montagne',
+      pigeons: 'Columbidae', coucous: 'Cuculidae', perroquets: 'Psittacidae Cacatuidae',
+      vol: 'Apodidae Trochilidae Hirundinidae',
+      couleurs: 'Alcedinidae Meropidae Coraciidae Momotidae Todidae Leptosomidae Trogonidae Upupidae Phoeniculidae Bucerotidae Coliidae Musophagidae',
+      pics: 'Picidae Ramphastidae Bucconidae Megalaimidae Lybiidae Indicatoridae|Pics et grimpeurs',
+      passereaux: 'Acanthisittidae Aegithalidae Aegithinidae Alaudidae Phylloscopidae Acrocephalidae Bombycillidae Dulidae Leiothrichidae Paradisaeidae Paridae Regulidae Sittidae Certhiidae Cettiidae Cotingidae Donacobiidae Sylviidae Troglodytidae Cardinalidae Cisticolidae Corvidae Cracticidae Dicaeidae Dicruridae Emberizidae Calcariidae Parulidae Estrildidae Fringillidae Furnariidae Icteridae Irenidae Laniidae Malaconotidae Buphagidae Maluridae Meliphagidae Mimidae Monarchidae Motacillidae Muscicapidae Nectariniidae Notiomystidae Oriolidae Passerellidae Passeridae Philepittidae Ploceidae Prunellidae Pycnonotidae Rhipiduridae Sturnidae Thamnophilidae Thraupidae Turdidae Tyrannidae Vangidae Viduidae Vireonidae Zosteropidae|Oiseaux des falaises|Oiseaux des forêts|Oiseaux des sommets|Oiseaux des villages',
+      felins: 'Felidae', canides: 'Canidae Hyaenidae|Grands prédateurs', ours: 'Ursidae',
+      petits_carn: 'Mustelidae Herpestidae Viverridae Procyonidae Mephitidae Eupleridae Nandiniidae|Petits carnivores',
+      primates: 'Atelidae Aotidae Callitrichidae Pitheciidae Cebidae Cercopithecidae Hominidae Hylobatidae Cheirogaleidae Daubentoniidae Indriidae Lemuridae Lepilemuridae Lorisidae Tarsiidae',
+      ruminants: 'Bovidae Camelidae Cervidae Giraffidae Antilocapridae Tragulidae|Cervidés|Ongulés des falaises',
+      gros: 'Elephantidae Rhinocerotidae Hippopotamidae Equidae Tapiridae Suidae Tayassuidae|Ongulés des forêts',
+      marsupiaux: 'Acrobatidae Burramyidae Dasyuridae Didelphidae Macropodidae Myrmecobiidae Peramelidae Petauridae Phalangeridae Phascolarctidae Potoroidae Pseudocheiridae Thylacomyidae Vombatidae',
+      rongeurs: 'Castoridae Caviidae Chinchillidae Erethizontidae Octodontidae Cricetidae Cuniculidae Dasyproctidae Gliridae Hystricidae Muridae Myocastoridae Sciuridae Leporidae Ochotonidae|Bâtisseurs des rivières|Rongeurs des alpages|Rongeurs des forêts|Herbivores des sommets',
+      chauves: 'Hipposideridae Molossidae Noctilionidae Phyllostomidae Pteropodidae Rhinolophidae Vespertilionidae Miniopteridae',
+      aquatiques: 'Balaenidae Balaenopteridae Delphinidae Hyperoodontidae Kogiidae Eschrichtiidae Iniidae Monodontidae Odobenidae Phocoenidae Physeteridae Platanistidae Pontoporiidae Otariidae Phocidae Dugongidae Trichechidae',
+      etonnants: 'Bradypodidae Megalonychidae Dasypodidae Myrmecophagidae Manidae Orycteropodidae Cynocephalidae Tupaiidae Ornithorhynchidae Procaviidae Talpidae Erinaceidae Soricidae|Petits mammifères des jardins'
+    };
+    const m = {};
+    for (const k in t) for (const bloc of t[k].split('|')) for (const nom of (bloc.includes(' ') && !/idae/.test(bloc) ? [bloc] : bloc.split(' '))) m[nom] = k;
+    return m;
+  })();
+  // Exceptions par espèce (les familles « de milieu » du lot des Alpes mélangent parfois deux familles du joueur)
+  const FAMILLE_PAR_NOM = { 'Lagopède alpin': 'marcheurs', 'Chat forestier': 'felins' };
+  function familleJoueur(nom, groupe, familleSci) {
+    if (FAMILLE_PAR_NOM[nom]) return FAMILLE_PAR_NOM[nom];
+    if (groupe === 'Amphibiens') return /salamandre|triton/i.test(nom) ? 'salamandres' : 'grenouilles';
+    if (groupe === 'Reptiles') return /vipère|couleuvre|serpent/i.test(nom) ? 'serpents' : 'lezards';
+    if (FAMILLE_DE[familleSci]) return FAMILLE_DE[familleSci];
+    const k = 'autres_' + groupe;
+    if (!FAMILLES[k]) {
+      const g = GROUPES[groupe] || { nom: 'Animal' };
+      FAMILLES[k] = { groupe: groupe, nom: 'Autres ' + g.nom.toLowerCase() + 's', un: g.depart || 'Un animal', aide: '' };
+    }
+    if (window.console) console.warn('Bestio : famille « ' + familleSci + ' » (' + nom + ') absente de la table FAMILLE_DE');
+    return k;
+  }
+
+  // Le menu « Où » : les lieux rangés par continent (choix A). Les lieux sont écrits comme dans les pistes (« d’Afrique de l’Est »).
+  // Un lieu absent de la table va dans « Autres lieux » : l'ajouter ici quand un nouveau lot arrive.
+  const CONTINENTS = [
+    { nom: 'Europe', de: 'd’Europe', lieux: ['des Alpes', 'd’Europe du Nord', 'd’Europe de l’Ouest', 'd’Europe centrale et de l’Est', 'd’Europe méditerranéenne'] },
+    { nom: 'Afrique', de: 'd’Afrique', lieux: ['d’Afrique du Nord', 'd’Afrique de l’Ouest', 'd’Afrique centrale', 'd’Afrique de l’Est', 'd’Afrique australe', 'de Madagascar'] },
+    { nom: 'Asie', de: 'd’Asie', lieux: ['du Moyen-Orient', 'd’Asie centrale', 'de Russie d’Asie et de Sibérie', 'd’Inde et d’Asie du Sud', 'de Chine', 'du Japon et de Corée', 'd’Asie du Sud-Est'] },
+    { nom: 'Océanie', de: 'd’Océanie', lieux: ['d’Australie', 'de Nouvelle-Zélande', 'de Nouvelle-Guinée et du Pacifique'] },
+    { nom: 'Amérique du Nord et centrale', de: 'd’Amérique du Nord et centrale', lieux: ['du Canada', 'des États-Unis', 'du Mexique et d’Amérique centrale', 'des Antilles'] },
+    { nom: 'Amérique du Sud', de: 'd’Amérique du Sud', lieux: ['du nord des Andes et des Guyanes', 'du Brésil', 'du Pérou et de Bolivie', 'du Cône sud'] }
+  ];
+  // Ces noms de lieux sont ceux de TERRITOIRES dans Outils\monde\pistes_monde.py (les 28 régions, 20/12/2026).
+  function continentDe(t) { const c = CONTINENTS.find((x) => x.lieux.includes(t)); return c ? c.nom : 'Autres lieux'; }
+
   // ================= Les espèces =================
   let ESP = [];          // dans l'ordre du carnet
   let PAR_ID = {};
@@ -148,6 +259,7 @@
         id: p.id, n: i + 1, nom: p.nom_courant, sci: f.nom_scientifique || '',
         feminin: (p.genre || f.genre_nom) === 'féminin',
         groupe: p.groupe, famille: f.famille_jeu || '', ordre: f.ordre || '',
+        fj: familleJoueur(p.nom_courant, p.groupe, f.famille_jeu || ''),   // famille du joueur (menu « Quoi »)
         rarete: rarete, statut: f.statut_france || '',
         piste: p.piste,
         sosies: (f.sosies || '').split(';').map((s) => s.trim()).filter(Boolean),
@@ -155,7 +267,8 @@
         territoire: p.territoire || TERRITOIRE,
         photo: base + photo,
         mini: base + (f.mini || photo.replace(/^Images\//, 'Images/mini/')),   // miniature de 360 px (carnet)
-        photoProvisoire: !!f.photo_provisoire,           // photo pas encore validée : la silhouette en tient lieu
+        photoProvisoire: !!f.photo_provisoire,
+        photoSilhouette: !!f.photo_silhouette,           // pas de photo libre utilisable : la silhouette pour de bon (03/12/2026)           // photo pas encore validée : la silhouette en tient lieu
         credit: [f.photo_auteur, f.photo_licence].filter(Boolean).join(' · '),
         silhouette: f.silhouette_chemin ? base + f.silhouette_chemin : (f.silhouette ? CHEMIN_FFS + 'Silhouettes/' + f.silhouette : ''),
         faits: [f.etonnant_bronze, f.etonnant_argent, f.etonnant_or].filter(Boolean),
@@ -189,29 +302,137 @@
     throw new Error('Données introuvables');
   }
 
+  // ================= La progression (22/12/2026, choix d'Aubin) =================
+  // Tout part du carnet : pas d'expérience, pas de compteur en plus. Le nombre d'animaux trouvés donne le niveau ;
+  // chaque niveau à partir du 2 donne droit à une ouverture (une famille, ou un continent aux niveaux NIVEAUX_CONTINENT).
+  function animauxPour(niveau) {                      // animaux trouvés qu'il faut pour atteindre ce niveau
+    let t = 0;
+    for (let i = 0; i < niveau - 1; i++) t += i < PAS_NIVEAUX.length ? PAS_NIVEAUX[i] : PAS_SUIVANT;
+    return t;
+  }
+  function niveauPour(nb) { let n = 1; while (nb >= animauxPour(n + 1)) n += 1; return n; }
+  // Compté dans le carnet, même si l'espèce a quitté le jeu depuis : le niveau ne baisse jamais.
+  function nbTrouves() { return Object.values(S.carnet).filter((c) => c.etat === 'trouve').length; }
+  function niveauJoueur() { return niveauPour(nbTrouves()); }
+
+  function familleOuverte(fj) { return S.ouverts.familles.includes(fj); }
+  function continentOuvert(nom) { return S.ouverts.continents.includes(nom); }
+  function estOuverte(e) { return familleOuverte(e.fj) && continentOuvert(continentDe(e.territoire)); }
+  function famillesFermees() { return [...new Set(ESP.map((e) => e.fj))].filter((k) => !familleOuverte(k)); }
+  function continentsFermes() { return continentsDuJeu().map((c) => c.nom).filter((n) => !continentOuvert(n)); }
+  // Une famille n'est proposée que si elle a au moins un animal dans les continents ouverts.
+  function famillesPossibles() { return famillesFermees().filter((k) => ESP.some((e) => e.fj === k && continentOuvert(continentDe(e.territoire)))); }
+
+  // Lit la sauvegarde (ou part des réglages du haut). Une famille ou un continent ouvert ne se referme jamais.
+  function lireProgression() {
+    const o = S.ouverts && typeof S.ouverts === 'object' ? S.ouverts : {};
+    const liste = (x) => (Array.isArray(x) ? x : []);
+    S.ouverts = {
+      familles: [...new Set(FAMILLES_DEPART.concat(liste(o.familles)))],
+      continents: [...new Set(CONTINENTS_DEPART.concat(liste(o.continents)))],
+      faites: o.faites > 0 ? Math.floor(o.faites) : 0,
+      propose: liste(o.propose)
+    };
+    if (!S.etoiles || typeof S.etoiles !== 'object') S.etoiles = {};
+    majEtoiles();
+  }
+
+  // Les ouvertures se font une par une, dans l'ordre des niveaux : la première compte pour le niveau 2, etc.
+  function ouverturesRestantes() { return famillesFermees().length + continentsFermes().length; }
+  function ouverturesAFaire() { return Math.max(0, Math.min(niveauJoueur() - 1 - S.ouverts.faites, ouverturesRestantes())); }
+  // Ce qu'ouvre un niveau à venir : 'continent', 'famille' ou null (tout est ouvert).
+  function ceQuOuvre(niveau) {
+    if (niveau < S.ouverts.faites + 2) return null;   // déjà utilisée en avance
+    let f = famillesFermees().length, c = continentsFermes().length;
+    for (let n = S.ouverts.faites + 2; f + c > 0; n++) {
+      const type = c && (NIVEAUX_CONTINENT.includes(n) || !f) ? 'continent' : 'famille';
+      if (n >= niveau) return type;
+      if (type === 'continent') c -= 1; else f -= 1;
+    }
+    return null;
+  }
+  // L'ouverture à faire maintenant : son niveau, son type et ce qu'on peut choisir. Les familles tirées au hasard sont
+  // gardées en sauvegarde : recharger la page ne les change pas.
+  function ouvertureEnCours() {
+    const niveau = S.ouverts.faites + 2, continents = continentsFermes(), possibles = famillesPossibles();
+    if (continents.length && (NIVEAUX_CONTINENT.includes(niveau) || !possibles.length)) return { niveau: niveau, type: 'continent', choix: continents };
+    if (!possibles.length) return null;
+    const gardees = S.ouverts.propose.filter((k) => possibles.includes(k));
+    const autres = melanger(possibles.filter((k) => !gardees.includes(k)));
+    const choix = gardees.concat(autres).slice(0, NB_FAMILLES_PROPOSEES);
+    if (choix.join() !== S.ouverts.propose.join()) { S.ouverts.propose = choix; sauver(); }
+    return { niveau: niveau, type: 'famille', choix: choix };
+  }
+  function ouvrir(type, nom) {
+    const o = ouvertureEnCours();
+    if (!o || o.type !== type || !o.choix.includes(nom)) return false;
+    (type === 'continent' ? S.ouverts.continents : S.ouverts.familles).push(nom);
+    S.ouverts.faites += 1; S.ouverts.propose = [];
+    sauver(); return true;
+  }
+
+  // Quatre étoiles par famille : au quart, à la moitié, aux trois quarts, au complet. Tous les animaux de la famille comptent,
+  // continents fermés compris. On garde le meilleur nombre atteint : un nouveau lot n'enlève pas d'étoile.
+  function majEtoiles() {
+    const n = {}, t = {};
+    for (const e of ESP) { n[e.fj] = (n[e.fj] || 0) + 1; if (estTrouvee(e)) t[e.fj] = (t[e.fj] || 0) + 1; }
+    for (const k in t) S.etoiles[k] = Math.max(S.etoiles[k] || 0, Math.floor(4 * t[k] / n[k]));
+  }
+
+  // Les ratés : vus mais pas encore reconnus (ratés ou abandonnés), ouverts ou non. « Prêts » : ceux qui ont fini d'attendre.
+  function ratesPrets() { return ESP.filter((e) => S.carnet[e.id] && S.carnet[e.id].etat === 'vu' && !(S.attente[e.id] > 0)); }
+
   // ================= Règles =================
   // Points (décidé par Aubin le 29/11/2026) : 8 points si l'on trouve au 1er indice, 1 de moins par indice lu,
   // puis toujours 1 point à partir du 8e indice. Tous les indices comptent, faits étonnants et photo compris.
-  // La photo nette ne coûte rien. Le tout est multiplié par le mode (duo ×1, carré ×2, cash ×3).
+  // La photo nette ne coûte rien. Le tout est multiplié par la façon de répondre (choisir ×1, écrire ×2 ; 20/12/2026).
   const POINTS_DEPART = 8;
   function nbIndices(e) { return e.piste.length; }
   function indicesRestants(e, lus) { return nbIndices(e) - lus; }
   function pointsBase(lus) { return Math.max(1, POINTS_DEPART + 1 - lus); }
   function pointsPour(e, lus, mode) { return pointsBase(lus) * MULTI[mode]; }
 
-  // Filtre par lieux (02/12/2026, demandé par Aubin) : les rencontres sont tirées dans les lieux cochés dans les options.
-  // On retient les lieux décochés : un lieu ajouté plus tard est donc coché d'office.
+  // « Où » et « Quoi » sur l'accueil (20/12/2026, choix d'Aubin) : un seul choix à la fois (choix B), ou « Partout » / « Tous ».
+  // Remplace le filtre par lieux des options (02/12/2026).
   function tousLesLieux() { return [...new Set(ESP.map((e) => e.territoire))]; }
-  function lieuxActifs() { const t = tousLesLieux().filter((x) => !S.lieux.includes(x)); return t.length ? t : tousLesLieux(); }
-  function nomLieu(t) { const n = t.replace(/^(des |du |de la |de l’|de l'|d’|d'|de )/, ''); return n.charAt(0).toUpperCase() + n.slice(1); }
+  function nomLieu(t) { const n = t.replace(/^(des |du |de la |de l’|de l'|d’|d'|de )/, '').replace(/ et d’| et d'/, ' et '); return n.charAt(0).toUpperCase() + n.slice(1); }
   function estTrouvee(e) { return !!S.carnet[e.id] && S.carnet[e.id].etat === 'trouve'; }
+  function correspondOu(e, ou) {
+    if (!ou || ou === 'tout') return true;
+    if (ou.startsWith('c:')) return continentDe(e.territoire) === ou.slice(2);
+    if (ou.startsWith('l:')) return e.territoire === ou.slice(2);
+    return true;
+  }
+  function correspondQuoi(e, quoi) {
+    if (!quoi || quoi === 'tout') return true;
+    if (quoi.startsWith('g:')) return e.groupe === quoi.slice(2);
+    if (quoi.startsWith('f:')) return e.fj === quoi.slice(2);
+    return true;
+  }
+  function dansLeChoix(e) { return correspondOu(e, S.ou) && correspondQuoi(e, S.quoi); }
+  // Reprend l'ancien filtre des options : un seul lieu coché devient « Où : ce lieu », sinon « Partout ».
+  // Un choix qui ne correspond plus à aucune espèce (lieu retiré…) revient à « Partout » / « Tous ».
+  function lireChoixAccueil() {
+    if (S.ou === null) {
+      const coches = tousLesLieux().filter((x) => !S.lieux.includes(x));
+      S.ou = coches.length === 1 && S.lieux.length ? 'l:' + coches[0] : 'tout';
+    }
+    if (!lieuOuvert(S.ou)) S.ou = 'tout';
+    if (!quoiOuvert(S.quoi)) S.quoi = 'tout';
+  }
+  // Ce qui est fermé (22/12/2026) ne se choisit pas : un choix enregistré devenu fermé revient aussi à « Partout » / « Tous ».
+  function lieuOuvert(ou) { return ou === 'tout' || ESP.some((e) => correspondOu(e, ou) && continentOuvert(continentDe(e.territoire))); }
+  function quoiOuvert(quoi) { return quoi === 'tout' || ESP.some((e) => correspondQuoi(e, quoi) && familleOuverte(e.fj)); }
+  // Un couple sans aucun animal ouvert (les félins d'Océanie) : l'accueil le dit et ne lance rien.
+  function choixVide() { return !ESP.some((e) => estOuverte(e) && dansLeChoix(e)); }
 
   function tirer() {
-    const actifs = lieuxActifs();
-    let pasTrouvees = ESP.filter((e) => !estTrouvee(e) && actifs.includes(e.territoire));
-    // Tout est trouvé dans les lieux cochés (choix C d'Aubin, 02/12/2026) : on tire ailleurs, sans message ;
-    // le lieu fini porte « Complet » dans les options.
-    if (!pasTrouvees.length) pasTrouvees = ESP.filter((e) => !estTrouvee(e));
+    const ouvertes = ESP.filter((e) => !estTrouvee(e) && estOuverte(e));      // seulement ce qui est ouvert (22/12/2026)
+    let pasTrouvees = ouvertes.filter(dansLeChoix);
+    // Tout est trouvé dans le choix (règle C d'Aubin du 02/12/2026, gardée) : on tire ailleurs, sans message.
+    // Choix de Claude à relire : d'abord la même famille ou le même groupe partout, puis n'importe où.
+    if (!pasTrouvees.length) pasTrouvees = ouvertes.filter((e) => correspondQuoi(e, S.quoi));
+    if (!pasTrouvees.length) pasTrouvees = ouvertes;
     if (!pasTrouvees.length) return null;
     let choix = pasTrouvees.filter((e) => !(S.attente[e.id] > 0) && e.id !== S.dernier);
     if (!choix.length) choix = pasTrouvees.filter((e) => e.id !== S.dernier);
@@ -228,21 +449,28 @@
     return tiree;
   }
 
-  // « des Alpes et d’Afrique de l’Est » : les régions du carnet, dans l'ordre où elles arrivent
-  function territoiresDuCarnet(liste) {
-    const t = liste || tousLesLieux();
-    return t.length > 1 ? t.slice(0, -1).join(', ') + ' et ' + t[t.length - 1] : (t[0] || TERRITOIRE);
+  // Ce que dit l'annonce : la famille si le joueur l'a choisie (choix A du 20/12/2026), sinon le grand groupe.
+  function departDe(e, p) {
+    if (p && p.quoi && p.quoi.startsWith('f:') && FAMILLES[p.quoi.slice(2)]) return FAMILLES[p.quoi.slice(2)].un;
+    return (GROUPES[e.groupe] || {}).depart || 'Un animal';
   }
 
-  function mauvaisChoix(e, combien) {
+  // Les mauvais noms de « Choisir ». Famille choisie par le joueur : ils restent dans cette famille tant qu'il y en a assez (choix A).
+  function mauvaisChoix(e, combien, memeFamille) {
     const pris = new Set([e.id]), res = [];
-    const paliers = [
+    const fam = memeFamille ? ESP.filter((x) => x.fj === e.fj) : null;
+    const paliers = (fam ? [
+      fam.filter((x) => e.sosies.includes(x.nom)),
+      fam.filter((x) => x.famille && x.famille === e.famille),
+      fam.filter((x) => x.territoire === e.territoire),
+      fam
+    ] : []).concat([
       ESP.filter((x) => e.sosies.includes(x.nom)),
       ESP.filter((x) => x.famille && x.famille === e.famille),
       ESP.filter((x) => x.ordre && x.ordre === e.ordre),
       ESP.filter((x) => x.groupe === e.groupe && x.territoire === e.territoire),   // même groupe et même région d'abord
       ESP.filter((x) => x.groupe === e.groupe)   // le groupe est donné au départ : jamais de choix hors groupe
-    ];
+    ]);
     for (const p of paliers) {
       for (const x of melanger(p)) {
         if (res.length >= combien) return res;
@@ -295,8 +523,9 @@
       '<p class="compte">' + ico('sablier', 'petit') + 'Prochaine vie dans <b id="compte-a-rebours">' + chrono(prochaineVieMs()) + '</b></p>' +
       '<div class="pile-btn"><button class="btn btn-plein" id="btn-acheter" ' + (assez ? '' : 'disabled') + '>Acheter une vie · ' + PRIX_VIE + ' pts</button>' +
       (assez ? '' : '<p class="petit-texte" style="text-align:center;margin:0">Il vous faut ' + PRIX_VIE + ' points (vous en avez ' + S.points + ').</p>') +
-      '<button class="btn btn-doux" id="btn-voir-carnet">En attendant, feuilleter mon carnet</button><button class="btn btn-lien" id="btn-sv-accueil">Accueil</button></div></div>';
+      boutonRates() + '<button class="btn btn-doux" id="btn-voir-carnet">En attendant, feuilleter mon carnet</button><button class="btn btn-lien" id="btn-sv-accueil">Accueil</button></div></div>';
     $('#btn-acheter').onclick = () => { if (acheterVie()) nouveauMystere(); };
+    brancherRates();
     $('#btn-voir-carnet').onclick = afficherCarnet;
     $('#btn-sv-accueil').onclick = versAccueil;
     window.scrollTo({ top: 0 });
@@ -333,32 +562,54 @@
     if (c) c.textContent = chrono(prochaineVieMs());
     if (S.vies.n !== avant) {
       if (document.querySelector('.sans-vie')) nouveauMystere();
-      if (document.querySelector('.accueil')) afficherAccueil();
+      if (document.querySelector('.accueil')) afficherAccueil(true);     // sans fermer un menu ou un choix ouvert
       if ($('#vies').classList.contains('ouverte')) ouvrirVies();
     }
   }
 
   function nouveauMystere() {
+    lireChoixAccueil();
+    if (choixVide()) { S.partie = null; sauver(); afficherAccueil(); return bulle('Aucun animal ouvert pour ce choix'); }
     const e = tirer();
-    if (!e) { S.partie = null; sauver(); return afficherCarnetComplet(); }
+    if (!e) { S.partie = null; sauver(); return ESP.every(estTrouvee) ? afficherCarnetComplet() : afficherOuvertEpuise(); }
     if (!aUneVie()) { S.partie = null; sauver(); majEntete(); return afficherSansVie(); }
     S.sansRare = e.rarete === 'commun' ? S.sansRare + 1 : 0;
     majEntete();
     S.compteur += 1;
     // commence : faux tant que l'annonce (lieu et groupe, en pleine page) est à l'écran
-    S.partie = { id: e.id, lus: 1, vue: 0, nette: false, numero: S.compteur, mode: null, choix: null, commence: false };
+    // quoi : la famille choisie par le joueur, si l'espèce tirée en fait partie (l'annonce la dit, « Choisir » y reste)
+    const quoi = S.quoi && S.quoi.startsWith('f:') && correspondQuoi(e, S.quoi) ? S.quoi : null;
+    S.partie = { id: e.id, lus: 1, vue: 0, nette: false, numero: S.compteur, mode: null, choix: null, commence: false, quoi: quoi };
     sauver();
     afficherMystere();
   }
+
+  // Revoir un raté (22/12/2026) : ni vie en jeu, ni points ; l'animal trouvé entre au carnet et compte pour le niveau.
+  function revoirRate() {
+    let prets = ratesPrets();
+    if (!prets.length) return versAccueil();
+    if (prets.length > 1) prets = prets.filter((e) => e.id !== S.dernier);
+    const e = melanger(prets)[0];
+    S.compteur += 1;
+    S.partie = { id: e.id, lus: 1, vue: 0, nette: false, numero: S.compteur, mode: null, choix: null, commence: false, quoi: null, revision: true };
+    sauver(); majEntete();
+    afficherMystere();
+  }
+  function boutonRates(texte) {
+    const n = ratesPrets().length;
+    return n ? '<button class="btn btn-doux btn-rates" id="btn-rates"><span>' + (texte || 'Revoir mes ratés') + '<small>Sans points, sans vie en jeu</small></span><b>' + n + '</b></button>' : '';
+  }
+  function brancherRates() { const b = $('#btn-rates'); if (b) b.onclick = revoirRate; }
 
   function finirMystere(gagne, mode) {
     const p = S.partie, e = PAR_ID[p.id];
     // les espèces en attente se rapprochent de leur retour
     for (const k in S.attente) { S.attente[k] -= 1; if (S.attente[k] <= 0) delete S.attente[k]; }
     S.dernier = e.id;
-    const resultat = { id: e.id, lus: p.lus, nette: p.nette, mode: mode, gagne: gagne };
+    const resultat = { id: e.id, lus: p.lus, nette: p.nette, mode: mode, gagne: gagne, revision: !!p.revision };
     if (gagne) {
-      const pts = pointsPour(e, p.lus, mode);
+      const pts = p.revision ? 0 : pointsPour(e, p.lus, mode);
+      resultat.trouvesAvant = nbTrouves();
       const derniere = e.piste[p.lus - 1];
       S.carnet[e.id] = {
         etat: 'trouve', date: new Date().toISOString(), mode: mode, points: pts,
@@ -367,11 +618,12 @@
       };
       pointsAffiches = S.points;                 // l'en-tête garde l'ancien total jusqu'à l'ouverture de la carte
       S.points += pts; S.nouveau = e.id; resultat.points = pts;
+      majEtoiles();
     } else {
       const avant = S.carnet[e.id];
       S.carnet[e.id] = { etat: 'vu', date: new Date().toISOString(), fois: ((avant && avant.fois) || 0) + 1 };
       S.attente[e.id] = ATTENTE_RATEE;
-      perdreVie();                               // seule une rencontre ratée (ou abandonnée) coûte une vie
+      if (!p.revision) perdreVie();              // seule une rencontre ratée (ou abandonnée) coûte une vie ; une révision, jamais
     }
     S.partie = null;
     sauver();
@@ -420,9 +672,9 @@
       '<div class="annonce" style="--g:' + (g.couleur || '#56615A') + '">' +
       '<p class="annonce-num">Rencontre n° ' + p.numero + '</p>' +
       '<div class="annonce-rond"><span>?</span></div>' +
-      '<h2 class="annonce-groupe">' + esc(g.depart || 'Un animal') + '</h2>' +
+      '<h2 class="annonce-groupe">' + esc(departDe(e, p)) + '</h2>' +
       '<p class="annonce-lieu">' + ico('ou') + esc(e.territoire) + '</p>' +
-      '<p class="annonce-aide">' + n + ' indices pour le reconnaître. Moins vous en lisez, plus vous gagnez de points.</p>' +
+      '<p class="annonce-aide">' + n + ' indices pour le reconnaître. ' + (p.revision ? 'Révision : sans points, et sans vie en jeu.' : 'Moins vous en lisez, plus vous gagnez de points.') + '</p>' +
       '<div class="annonce-attente" aria-hidden="true"><span style="animation-duration:' + ANNONCE_MS + 'ms"></span></div>' +
       '<p class="annonce-passer">Touchez pour passer</p>' +
       '</div>';
@@ -456,7 +708,7 @@
       corps = '<div class="carte-indice photo" data-cle="' + p.vue + '-' + floue + '">' +
         '<div class="tete"><span class="rond">' + ico('photo') + '</span><span class="nom">Sa photo</span><span class="num">' + (p.vue + 1) + '/' + total + '</span></div>' +
         '<div class="cadre-photo"><img src="' + esc(e.photo) + '" alt="Photo de l’animal à trouver" class="' + (floue ? 'floue' : '') + '" draggable="false">' +
-        '<span class="mention">' + (e.photoProvisoire ? 'Photo à venir · silhouette' : floue ? 'Floue' : 'Nette') + '</span></div></div>';
+        '<span class="mention">' + (e.photoProvisoire ? 'Photo à venir · silhouette' : e.photoSilhouette ? 'Silhouette' : floue ? 'Floue' : 'Nette') + '</span></div></div>';
     } else {
       corps = '<div class="carte-indice ' + (s.indice === 'fait' ? 'fait' : '') + '" data-cle="' + p.vue + '">' +
         '<div class="tete"><span class="rond">' + ico(s.indice) + '</span><span class="nom">' + esc(libelleEtape(s)) + '</span><span class="num">' + (p.vue + 1) + '/' + total + '</span></div>' +
@@ -469,14 +721,15 @@
 
     $('#ecran').innerHTML =
       '<div class="mystere-haut"><span class="mystere-compte">Indice ' + p.lus + ' sur ' + total + '</span></div>' +
-      '<div class="depart" style="--g:' + (GROUPES[e.groupe] || {}).couleur + '"><span class="depart-pastille"></span>' + esc(((GROUPES[e.groupe] || {}).depart || 'Un animal') + ' ' + e.territoire) + '</div>' +
+      '<div class="depart" style="--g:' + (GROUPES[e.groupe] || {}).couleur + '"><span class="depart-pastille"></span>' + esc(departDe(e, p) + ' ' + e.territoire) + '</div>' +
       '<div class="progression" aria-hidden="true">' + points + '</div>' +
-      '<div class="points-jeu">Rencontre n° ' + p.numero + ' · encore <b>' + restants + '</b> indice' + (restants > 1 ? 's' : '') + ' à lire · jusqu’à <b>' + pointsPour(e, p.lus, 'cash') + ' pts</b> en cash</div>' +
+      '<div class="points-jeu">Rencontre n° ' + p.numero + ' · encore <b>' + restants + '</b> indice' + (restants > 1 ? 's' : '') + ' à lire · ' + (p.revision ? 'Révision, sans points' : 'jusqu’à <b>' + pointsPour(e, p.lus, 'ecrire') + ' pts</b> en l’écrivant') + '</div>' +
       corps +
       '<div class="etiquettes">' + etiquettes + '</div>' +
       (p.lus > 1 ? '<p class="aide-revoir">Touchez un indice déjà lu pour le revoir.</p>' : '') +
-      '<div class="rangee-btn"><button class="btn btn-doux" id="btn-suivant" ' + (suivantPossible ? '' : 'disabled') + '>' + libSuivant + '</button>' +
-      '<button class="btn btn-plein" id="btn-sais">Je sais !</button></div>';
+      // Boutons inversés (20/12/2026, demandé par Aubin) : « Je sais ! » à gauche, « Indice suivant » à droite.
+      '<div class="rangee-btn"><button class="btn btn-plein" id="btn-sais">Je sais !</button>' +
+      '<button class="btn btn-doux" id="btn-suivant" ' + (suivantPossible ? '' : 'disabled') + '>' + libSuivant + '</button></div>';
 
     $('#btn-suivant').onclick = () => {
       if (p.lus < total) { p.lus += 1; p.vue = p.lus - 1; }
@@ -494,7 +747,7 @@
   function ouvrirFeuille(id) {
     $('#voile-' + id).hidden = false;
     const f = $('#' + id); f.setAttribute('aria-hidden', 'false');
-    requestAnimationFrame(() => f.classList.add('ouverte'));
+    requestAnimationFrame(() => { if (!$('#voile-' + id).hidden) f.classList.add('ouverte'); });   // sauf si elle a déjà été refermée
   }
   function fermerFeuille(id) {
     ['feuille', 'options', 'vies'].forEach((x) => {
@@ -504,25 +757,29 @@
     });
   }
 
-  const RAPPEL = '<div class="rappel">' + ico('info', 'petit') + '<span>Un seul essai. Si vous vous trompez, vous perdez une vie et l’espèce s’en va… mais elle reviendra plus tard.</span></div>';
+  function rappel(p) {
+    return '<div class="rappel">' + ico('info', 'petit') + '<span>Un seul essai. ' + (p.revision ? 'Si vous vous trompez, vous ne perdez rien : vous pourrez revoir l’espèce plus tard.'
+      : 'Si vous vous trompez, vous perdez une vie et l’espèce s’en va… mais elle reviendra plus tard.') + '</span></div>';
+  }
 
   function ouvrirReponse() {
     const p = S.partie, e = PAR_ID[p.id];
     const f = $('#feuille');
     if (p.mode) return montrerChoix();
+    f.classList.remove('feuille-menu');
     const encore = p.lus < e.piste.length || (e.piste[p.lus - 1].indice === 'photo' && !p.nette);
     const restants = indicesRestants(e, p.lus);
     const ligne = (m, desc) => '<button class="mode" data-mode="' + m + '"><span><span class="m-nom">' + NOM_MODE[m] + '</span><br><span class="m-desc">' + desc + '</span></span>' +
-      '<span class="m-pts">+' + pointsPour(e, p.lus, m) + ' pts<small>' + pointsBase(p.lus) + ' × ' + MULTI[m] + '</small></span></button>';
+      (p.revision ? '' : '<span class="m-pts">+' + pointsPour(e, p.lus, m) + ' pts<small>' + pointsBase(p.lus) + ' × ' + MULTI[m] + '</small></span>') + '</button>';
     f.innerHTML = '<div class="poignee"></div><h2>Qui est-ce ?</h2>' +
-      '<p class="sous">Choisissez comment répondre. Les points s’affichent à droite : c’est ce que vous gagnez si vous trouvez.</p>' +
-      '<div class="modes">' + ligne('duo', '2 choix') + ligne('carre', '4 choix') + ligne('cash', 'Tapez son nom') + '</div>' +
-      RAPPEL +
+      '<p class="sous">Choisissez comment répondre. ' + (p.revision ? 'Révision, sans points.' : 'Les points s’affichent à droite : c’est ce que vous gagnez si vous trouvez.') + '</p>' +
+      '<div class="modes">' + ligne('choisir', 'Parmi ' + NB_CHOIX + ' noms') + ligne('ecrire', 'Tapez son nom') + '</div>' +
+      rappel(p) +
       '<div class="pile-btn">' + (encore ? '<button class="btn btn-doux" id="btn-encore">Encore un indice d’abord</button>' : '<button class="btn btn-doux" id="btn-encore">Revenir aux indices</button>') + '</div>';
     f.querySelectorAll('.mode').forEach((b) => {
       b.onclick = () => {
         p.mode = b.dataset.mode;
-        if (p.mode !== 'cash') p.choix = melanger([e.id].concat(mauvaisChoix(e, p.mode === 'duo' ? 1 : 3)));
+        if (p.mode === 'choisir') p.choix = melanger([e.id].concat(mauvaisChoix(e, NB_CHOIX - 1, !!p.quoi)));
         sauver(); montrerChoix();
       };
     });
@@ -536,29 +793,60 @@
 
   function montrerChoix() {
     const p = S.partie, e = PAR_ID[p.id], f = $('#feuille');
+    f.classList.remove('feuille-menu');
+    // Une réponse commencée avant le 20/12/2026 : le Duo et le Carré deviennent « Choisir » (4 noms), le Cash « Écrire ».
+    if (p.mode === 'duo' || p.mode === 'carre') {
+      p.mode = 'choisir';
+      if (!p.choix || p.choix.length !== NB_CHOIX) p.choix = melanger([e.id].concat(mauvaisChoix(e, NB_CHOIX - 1, !!p.quoi)));
+      sauver();
+    } else if (p.mode === 'cash') { p.mode = 'ecrire'; sauver(); }
     // Une fois le mode choisi, on ne peut plus revenir en arrière (les choix ont été vus).
     $('#voile-feuille').onclick = null;
     const pts = pointsPour(e, p.lus, p.mode);
     let html = '<div class="poignee"></div><div class="a-gagner"><span class="a-gagner-mode">' + NOM_MODE[p.mode] + '</span>' +
-      '<span class="a-gagner-texte">Si vous trouvez :</span><span class="a-gagner-pts">+' + pts + ' points</span></div><h2>Qui est-ce ?</h2>';
-    if (p.mode === 'cash') {
-      html += '<p class="sous">Tapez son nom. Les accents et les majuscules ne comptent pas.</p>' +
-        '<form id="form-cash" autocomplete="off"><input class="champ" id="champ-cash" type="text" placeholder="Son nom…" autocapitalize="off" spellcheck="false" enterkeyhint="done">' +
-        RAPPEL + '<button class="btn btn-plein" style="width:100%" type="submit" id="btn-valider" disabled>Valider</button></form>';
+      (p.revision ? '<span class="a-gagner-texte">Révision, sans points</span>' : '<span class="a-gagner-texte">Si vous trouvez :</span><span class="a-gagner-pts">+' + pts + ' points</span>') + '</div><h2>Qui est-ce ?</h2>';
+    if (p.mode === 'ecrire') {
+      html += '<p class="sous">Tapez son nom. Dès 3 lettres, des noms vous sont proposés : touchez le bon.</p>' +
+        '<form id="form-cash" autocomplete="off"><input class="champ" id="champ-cash" type="text" placeholder="Son nom…" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="done">' +
+        '<div class="suggestions" id="suggestions" role="listbox" aria-label="Noms proposés"></div>' +
+        rappel(p) + '<button class="btn btn-plein" style="width:100%" type="submit" id="btn-valider" disabled>Valider</button></form>';
     } else {
-      html += '<p class="sous">Touchez la bonne réponse.</p><div class="choix ' + (p.mode === 'carre' ? 'carre' : '') + '">' +
-        p.choix.map((id) => '<button data-id="' + id + '">' + esc(PAR_ID[id].nom) + '</button>').join('') + '</div>' + RAPPEL;
+      html += '<p class="sous">Touchez la bonne réponse.</p><div class="choix carre">' +
+        p.choix.map((id) => '<button data-id="' + id + '">' + esc(PAR_ID[id].nom) + '</button>').join('') + '</div>' + rappel(p);
     }
     f.innerHTML = html;
-    if (p.mode === 'cash') {
-      const champ = $('#champ-cash'), btn = $('#btn-valider');
-      champ.oninput = () => { btn.disabled = !normaliser(champ.value); };
-      $('#form-cash').onsubmit = (ev) => { ev.preventDefault(); if (normaliser(champ.value)) finirMystere(bonNom(e, champ.value), 'cash'); };
+    if (p.mode === 'ecrire') {
+      const champ = $('#champ-cash'), btn = $('#btn-valider'), boite = $('#suggestions');
+      // Écrire avec suggestions (choix B d'Aubin du 30/11/2026, mis en place le 20/12/2026) : dès 3 lettres,
+      // les noms du même grand groupe qui contiennent ce qui est tapé ; on touche le bon.
+      champ.oninput = () => {
+        btn.disabled = !normaliser(champ.value);
+        const liste = suggestions(e, champ.value);
+        boite.innerHTML = liste.map((x) => '<button type="button" role="option" data-id="' + x.id + '">' + esc(x.nom) + '</button>').join('');
+        boite.querySelectorAll('button').forEach((b) => { b.onclick = () => finirMystere(b.dataset.id === e.id, 'ecrire'); });
+      };
+      $('#form-cash').onsubmit = (ev) => { ev.preventDefault(); if (normaliser(champ.value)) finirMystere(bonNom(e, champ.value), 'ecrire'); };
       setTimeout(() => champ.focus(), 350);
     } else {
       f.querySelectorAll('.choix button').forEach((b) => { b.onclick = () => finirMystere(b.dataset.id === e.id, p.mode); });
     }
     ouvrirFeuille('feuille');
+  }
+
+  function suggestions(e, saisie) {
+    const t = normaliser(saisie);
+    if (t.length < 3) return [];
+    const vus = new Set(), res = [];
+    for (const x of ESP) {
+      if (x.groupe !== e.groupe) continue;
+      const n = normaliser(x.nom);
+      if (vus.has(n)) continue;
+      const rang = n.startsWith(t) ? 0 : (' ' + n).includes(' ' + t) ? 1 : n.includes(t) ? 2 : -1;
+      if (rang < 0) continue;
+      vus.add(n); res.push({ id: x.id, nom: x.nom, rang: rang });
+    }
+    res.sort((a, b) => a.rang - b.rang || a.nom.localeCompare(b.nom, 'fr'));
+    return res.slice(0, SUGGESTIONS_MAX);
   }
 
   function bonNom(e, saisie) {
@@ -591,13 +879,14 @@
     const e = PAR_ID[r.id];
     $('#ecran').innerHTML =
       '<div class="fin-tete"><h2>Pas cette fois</h2><p class="reponse">C’était ' + esc(avecArticle(e)) + '.</p>' +
-      '<p>' + (e.feminin ? 'Elle' : 'Il') + ' reviendra dans une prochaine rencontre.</p>' +
-      (S.illimite ? '' : '<p class="vie-perdue">' + ico('coeur', 'petit') + 'Une vie en moins</p>') + '</div>' +
+      '<p>' + (r.revision ? 'Vous pourrez ' + (e.feminin ? 'la' : 'le') + ' revoir après ' + ATTENTE_RATEE + ' autres rencontres.' : (e.feminin ? 'Elle' : 'Il') + ' reviendra dans une prochaine rencontre.') + '</p>' +
+      (r.revision ? '<p>Révision : aucune vie perdue.</p>' : S.illimite ? '' : '<p class="vie-perdue">' + ico('coeur', 'petit') + 'Une vie en moins</p>') + '</div>' +
       '<div class="photo-fin"><img src="' + esc(e.photo) + '" alt="' + esc(e.nom) + '"></div>' +
       '<p class="credit">' + esc(e.nom) + (e.sci ? ' · <i>' + esc(e.sci) + '</i>' : '') + (e.credit ? ' · Photo : ' + esc(e.credit) : '') + '</p>' +
       blocApprendre(e, r.lus) +
-      '<div class="actions-fin pile-btn"><button class="btn btn-plein" id="btn-suite">Rencontre suivante</button><button class="btn btn-lien" id="btn-voir-carnet">Voir le carnet</button><button class="btn btn-lien" id="btn-fin-accueil">Accueil</button></div>';
+      '<div class="actions-fin pile-btn"><button class="btn btn-plein" id="btn-suite">Rencontre suivante</button>' + (r.revision ? boutonRates('Revoir un autre raté') : '') + '<button class="btn btn-lien" id="btn-voir-carnet">Voir le carnet</button><button class="btn btn-lien" id="btn-fin-accueil">Accueil</button></div>';
     $('#btn-suite').onclick = nouveauMystere;
+    brancherRates();
     $('#btn-voir-carnet').onclick = afficherCarnet;
     $('#btn-fin-accueil').onclick = versAccueil;
     window.scrollTo({ top: 0 });
@@ -807,28 +1096,174 @@
     $('#ecran').innerHTML =
       '<div class="fin-tete"><h2>Trouvé !</h2><p class="reponse">C’était bien ' + esc(avecArticle(e)) + '.</p></div>' +
       htmlCarte(e) +
-      '<div class="gain"><span class="bulle">+' + r.points + ' pts</span><span class="bulle">' + NOM_MODE[r.mode] + ' · ' + pointsBase(r.lus) + ' × ' + MULTI[r.mode] + '</span><span class="bulle">' + c.indicesLus + ' indice' + (c.indicesLus > 1 ? 's' : '') + ' lu' + (c.indicesLus > 1 ? 's' : '') + '</span>' +
-      (S.illimite ? '' : '<span class="bulle vie-gardee">' + ico('coeur', 'petit') + 'Vie gardée</span>') + '</div>' +
+      '<div class="gain">' + (r.revision ? '<span class="bulle">Révision, sans points</span><span class="bulle">' + NOM_MODE[r.mode] + '</span>'
+        : '<span class="bulle">+' + r.points + ' pts</span><span class="bulle">' + NOM_MODE[r.mode] + ' · ' + pointsBase(r.lus) + ' × ' + MULTI[r.mode] + '</span>') + '<span class="bulle">' + c.indicesLus + ' indice' + (c.indicesLus > 1 ? 's' : '') + ' lu' + (c.indicesLus > 1 ? 's' : '') + '</span>' +
+      (S.illimite || r.revision ? '' : '<span class="bulle vie-gardee">' + ico('coeur', 'petit') + 'Vie gardée</span>') + '</div>' +
+      '<div id="bloc-niveau"></div>' +
       (fait ? '<div class="section-titre" style="color:var(--dore)">' + ico('fait') + 'Le fait étonnant que vous avez manqué</div><div class="liste-indices"><div class="mini-indice fait"><p>' + esc(fait) + '</p></div></div>' : '') +
       blocApprendre(e, r.lus, fait) +
-      '<div class="actions-fin pile-btn"><button class="btn btn-plein" id="btn-suite">Rencontre suivante</button><button class="btn btn-doux" id="btn-voir-fiche">Voir sa fiche complète</button><button class="btn btn-lien" id="btn-voir-carnet">Voir le carnet</button><button class="btn btn-lien" id="btn-fin-accueil">Accueil</button></div>';
+      '<div class="actions-fin pile-btn"><button class="btn btn-plein" id="btn-suite">Rencontre suivante</button>' + (r.revision ? boutonRates('Revoir un autre raté') : '') + '<button class="btn btn-doux" id="btn-voir-fiche">Voir sa fiche complète</button><button class="btn btn-lien" id="btn-voir-carnet">Voir le carnet</button><button class="btn btn-lien" id="btn-fin-accueil">Accueil</button></div>';
     $('#btn-suite').onclick = nouveauMystere;
+    brancherRates();
     $('#btn-voir-carnet').onclick = afficherCarnet;
     $('#btn-fin-accueil').onclick = versAccueil;
     $('#btn-voir-fiche').onclick = () => afficherFiche(e, () => afficherTrouve(r));
+    window.scrollTo({ top: 0 });
+    avancerNiveau(r);
+  }
+
+  // ================= Le niveau à l'écran et le moment d'ouverture (22/12/2026) =================
+  function pluriel(n, mot) { return n + ' ' + mot + (n > 1 ? 's' : ''); }
+  function htmlNiveau(nb) {
+    const n = niveauPour(nb), bas = animauxPour(n), haut = animauxPour(n + 1), reste = haut - nb, type = ceQuOuvre(n + 1);
+    return '<div class="niveau-tete"><b>Niveau ' + n + '</b><span>' + (nb - bas) + ' / ' + (haut - bas) + '</span></div>' +
+      '<div class="barre"><div style="width:' + (100 * (nb - bas) / (haut - bas)) + '%"></div></div>' +
+      '<p>Encore ' + (reste > 1 ? reste + ' animaux' : 'un animal') + ' avant le niveau ' + (n + 1) + (type ? ', qui ouvre ' + (type === 'continent' ? 'un continent' : 'une famille') : '') + '.</p>';
+  }
+  function boutonOuvertures() {
+    const n = ouverturesAFaire();
+    return n ? '<button class="btn btn-ouvrir" id="btn-ouvrir">' + pluriel(n, 'ouverture') + ' à choisir</button>' : '';
+  }
+  // Fin d'une rencontre gagnée : la barre avance ; si un niveau est passé, il s'affiche, puis le choix s'ouvre.
+  function avancerNiveau(r) {
+    const boite = $('#bloc-niveau'), nb = nbTrouves();
+    const finale = (passe) => {
+      const n = niveauJoueur();
+      boite.innerHTML = '<div class="niveau' + (passe ? ' passe' : '') + '">' + (passe ? '<p class="niveau-passe">Niveau ' + n + '</p>' : '') + htmlNiveau(nb) + boutonOuvertures() + '</div>';
+      const b = $('#btn-ouvrir'); if (b) b.onclick = () => ouvrirOuverture(() => finale(false));
+    };
+    if (r.niveauVu) return finale(false);            // on revient de la fiche complète : pas d'animation deux fois
+    r.niveauVu = true;
+    const passe = niveauPour(nb) > niveauPour(r.trouvesAvant);
+    boite.innerHTML = '<div class="niveau">' + htmlNiveau(r.trouvesAvant) + '</div>';
+    const b = animauxPour(niveauPour(r.trouvesAvant)), h = animauxPour(niveauPour(r.trouvesAvant) + 1);
+    const encoreLa = () => boite.isConnected;
+    setTimeout(() => { if (encoreLa()) boite.querySelector('.barre div').style.width = (100 * (nb - b) / (h - b)) + '%'; }, 350);
+    setTimeout(() => {
+      if (!encoreLa()) return;
+      finale(passe);
+      if (passe && ouverturesAFaire()) setTimeout(() => { if (encoreLa() && $('#decouverte').hidden && !document.querySelector('.feuille.ouverte') && $('#btn-ouvrir')) $('#btn-ouvrir').click(); }, 1100);
+    }, 1150);
+  }
+
+  // Trois silhouettes pour une famille ou un continent, d'animaux bien différents (genres différents, familles différentes pour un continent).
+  function silhouettesPour(liste, continent) {
+    const vus = new Set(), res = [];
+    for (const e of melanger(liste)) {
+      const cle = continent ? e.fj : e.sci.split(' ')[0];
+      if (!e.silhouette || vus.has(cle)) continue;
+      vus.add(cle); res.push(e.silhouette);
+      if (res.length === 3) break;
+    }
+    return '<span class="ouv-sils">' + res.map((x) => '<img src="' + esc(x) + '" alt="" draggable="false">').join('') + '</span>';
+  }
+
+  // Le choix : des cartes à retourner (façon A, choix d'Aubin du 22/12/2026), en pleine page comme la découverte d'un animal.
+  // Elles arrivent, frémissent, se retournent une à une ; on touche celle qu'on garde. Toucher ailleurs passe l'animation.
+  // apres : ce qu'on redessine à la fin. enAvance : tout l'ouvert est trouvé, on ouvre sans attendre le niveau.
+  function ouvrirOuverture(apres, enAvance) {
+    const d = $('#decouverte'), o = ouvertureEnCours();
+    let vivant = true, vite = window.matchMedia('(prefers-reduced-motion: reduce)').matches, pris = false;
+    const fermer = () => { vivant = false; document.body.classList.remove('en-ouverture'); d.hidden = true; d.innerHTML = ''; d.className = 'decouverte'; d.onclick = null; apres(); };
+    if (!o || !(enAvance || ouverturesAFaire())) return fermer();
+    fermerFeuille();
+    const continent = o.type === 'continent';
+    const nomDe = (k) => (continent ? k : FAMILLES[k].nom);
+    const ici = (k) => ESP.filter((e) => (continent ? continentDe(e.territoire) === k && familleOuverte(e.fj) : e.fj === k && continentOuvert(continentDe(e.territoire))));
+    const infos = o.choix.map((k) => {
+      const dedans = ici(k), n = dedans.filter((e) => !estTrouvee(e)).length;
+      return { k: k, nom: nomDe(k), n: n, compte: !n ? 'Aucun animal pour l’instant' : n > 1 ? n + ' nouveaux animaux' : '1 nouvel animal', sils: silhouettesPour(dedans.length ? dedans : ESP.filter((e) => continentDe(e.territoire) === k), continent) };
+    });
+    d.className = 'decouverte ouverture';
+    d.innerHTML = '<div class="ouv"><div class="ouv-tete"><h2>' + (enAvance ? 'La suite' : 'Niveau ' + o.niveau) + '</h2><p>' + (o.choix.length > 1 ? 'Choisissez ' : 'Voici ') + (continent ? 'un continent' : 'une famille') + ' à ouvrir</p></div>' +
+      '<div class="ouv-jeu' + (infos.length > 2 ? ' quatre' : infos.length === 1 ? ' seule' : '') + '">' + infos.map((x, i) => '<button class="ouv-carte" data-i="' + i + '" disabled aria-label="' + esc(x.nom + ', ' + x.compte) + '"><span class="ouv-tourne">' +
+        '<span class="ouv-dos"><span><em>?</em></span></span><span class="ouv-face">' + x.sils + '<b>' + esc(x.nom) + '</b><small>' + x.compte + '</small></span></span></button>').join('') + '</div>' +
+      '<button class="btn btn-lien" id="btn-plus-tard">Plus tard</button></div>';
+    d.hidden = false; d.scrollTop = 0;
+    document.body.classList.add('en-ouverture');
+    const cartes = [...d.querySelectorAll('.ouv-carte')];
+    const anime = (el, pas, duree, delai, courbe) => el.animate(pas, { duration: vite ? 1 : duree, delay: vite ? 0 : delai || 0, easing: courbe || 'ease-out', fill: 'both' }).finished.catch(() => {});
+    const attendre = (ms) => new Promise((fin) => { const t0 = performance.now(); (function voir() { if (vite || !vivant || performance.now() - t0 >= ms) fin(); else setTimeout(voir, 20); })(); });
+    const passer = () => { vite = true; d.getAnimations({ subtree: true }).forEach((x) => { try { x.finish(); } catch (er) { /* animation sans fin */ } }); };
+    d.onclick = (ev) => { if (!ev.target.closest('button:not(:disabled)')) passer(); };
+    $('#btn-plus-tard').onclick = fermer;
+
+    (async () => {
+      await Promise.all(cartes.map((c, i) => anime(c, [{ transform: 'translateY(80vh) rotate(12deg)' }, { transform: 'none' }], 400, i * 70, 'cubic-bezier(.2,.9,.3,1.1)')));
+      if (!vivant) return;
+      const frisson = Array.from({ length: 15 }, (_, i) => { const s = i % 2 ? 1 : -1; return { transform: i === 14 ? 'none' : 'translateX(' + s * i * 0.6 + 'px) rotate(' + s * i * 0.22 + 'deg)' }; });
+      await Promise.all(cartes.map((c) => anime(c, frisson, 600, 0, 'linear')));
+      const tours = [];
+      for (const c of cartes) {
+        if (!vivant) return;
+        tours.push(anime(c.firstChild, [{ transform: 'none' }, { transform: 'scale(1.12) rotateY(100deg)' }, { transform: 'rotateY(180deg)' }], 480));
+        await attendre(cartes.length > 2 ? 150 : 300);
+      }
+      await Promise.all(tours);
+      if (!vivant) return;
+      cartes.forEach((c) => { c.disabled = false; c.onclick = (ev) => { ev.stopPropagation(); choisir(c); }; });
+    })();
+
+    async function choisir(c) {
+      if (pris) return;
+      const x = infos[+c.dataset.i];
+      if (!ouvrir(o.type, x.k)) return ouvrirOuverture(apres, enAvance);
+      pris = true;                                 // déjà enregistré : fermer la page pendant l'animation ne perd rien
+      $('#btn-plus-tard').style.visibility = 'hidden';
+      cartes.forEach((y, i) => { y.disabled = true; if (y !== c) anime(y, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(80vh) rotate(' + (i % 2 ? 25 : -25) + 'deg)', opacity: 0.2 }], 520, 0, 'ease-in'); });
+      if (navigator.vibrate) { try { navigator.vibrate(35); } catch (er) { /* rien */ } }
+      await anime(c, [{ transform: 'none' }, { transform: 'scale(1.12)' }, { transform: 'scale(1.06)' }], 620);
+      if (vivant) montrerOuvert(x);
+    }
+
+    function montrerOuvert(x) {
+      const reste = ouverturesAFaire();
+      d.innerHTML = '<div class="ouv ouv-fin"><p>' + (continent ? 'Nouveau continent' : 'Nouvelle famille') + '</p>' + x.sils + '<h2>' + esc(x.nom) + '</h2>' +
+        '<p>' + (x.n > 1 ? x.n + ' nouveaux animaux peuvent' : x.n ? '1 nouvel animal peut' : 'Ses animaux pourront') + ' arriver dans vos rencontres.</p>' +
+        '<div class="pile-btn">' + (reste ? '<button class="btn btn-plein" id="btn-ouverture-suite">Ouverture suivante (' + reste + ')</button><button class="btn btn-lien" id="btn-ouvert-ok">Plus tard</button>'
+          : '<button class="btn btn-plein" id="btn-ouvert-ok">Continuer</button>') + '</div></div>';
+      d.scrollTop = 0;
+      if (reste) $('#btn-ouverture-suite').onclick = () => { vivant = false; ouvrirOuverture(apres); };
+      $('#btn-ouvert-ok').onclick = fermer;
+      if (vite) return;
+      const rebond = 'cubic-bezier(.2,1.6,.4,1)';
+      anime(d.querySelector('h2'), [{ transform: 'scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], 450, 0, rebond);
+      d.querySelectorAll('.ouv-sils img').forEach((im, i) => anime(im, [{ transform: 'translateY(60px) scale(.3)', opacity: 0 }, { transform: 'none', opacity: 1 }], 500, 200 + i * 160, rebond));
+      const jeter = (style, pas, duree) => { const p = document.createElement('div'); p.className = 'particule'; Object.assign(p.style, style); d.appendChild(p); p.animate(pas, { duration: duree, easing: 'cubic-bezier(.1,.8,.3,1)', fill: 'forwards' }).onfinish = () => p.remove(); };
+      jeter({ width: '120px', height: '120px', margin: '-60px', borderRadius: '50%', border: '4px solid #D6A028' }, [{ transform: 'scale(.4)', opacity: 0.9 }, { transform: 'scale(4.5)', opacity: 0 }], 800);
+      for (let i = 0; i < 26; i++) {
+        const ang = i / 26 * Math.PI * 2, dist = 120 + Math.random() * 110;
+        jeter({ width: '8px', height: (i % 2 ? 8 : 16) + 'px', borderRadius: '3px', background: ['#1F6B45', '#D6A028', '#7ED6A0'][i % 3] },
+          [{ transform: 'none', opacity: 1 }, { transform: 'translate(' + Math.cos(ang) * dist + 'px,' + Math.sin(ang) * dist + 'px) rotate(' + Math.random() * 500 + 'deg)', opacity: 0 }], 900 + Math.random() * 400);
+      }
+    }
+  }
+
+  // Tout ce qui est ouvert est trouvé, mais pas tout le jeu : on le dit et on propose d'ouvrir la suite, même avant le niveau.
+  function afficherOuvertEpuise() {
+    $('#ecran').innerHTML = '<div class="vide-total"><h2>Tout est trouvé ici !</h2><p>Vous avez trouvé tous les animaux ouverts. Ouvrez la suite pour continuer.</p>' +
+      '<div class="pile-btn"><button class="btn btn-plein" id="btn-suite-ouvrir">Ouvrir la suite</button>' + boutonRates() + '<button class="btn btn-lien" id="btn-epuise-accueil">Accueil</button></div></div>';
+    $('#btn-suite-ouvrir').onclick = () => ouvrirOuverture(versAccueil, true);
+    $('#btn-epuise-accueil').onclick = versAccueil;
+    brancherRates();
     window.scrollTo({ top: 0 });
   }
 
   // ================= Abandon (29/11/2026, règle d'Aubin) =================
   // Pas de reprise : une rencontre pas finie est abandonnée (retour à l'accueil, page fermée ou rechargée).
-  // Abandonner coûte une vie (comme une rencontre ratée) ; l'espèce n'est pas notée « vue » mais attend comme
-  // une ratée avant de revenir (sinon on pourrait lire ses indices, abandonner et la retrouver aussitôt).
+  // Abandonner coûte une vie (comme une rencontre ratée), sauf pendant une révision. L'espèce attend comme une ratée
+  // avant de revenir (sinon on pourrait lire ses indices, abandonner et la retrouver aussitôt).
+  // Depuis le 22/12/2026, elle est aussi notée « vue » si un indice a été lu : elle rejoint « Revoir mes ratés ».
   // Quitter pendant l'annonce, avant le premier indice, ne coûte rien.
   function abandonner() {
     const p = S.partie; if (!p) return;
     for (const k in S.attente) { S.attente[k] -= 1; if (S.attente[k] <= 0) delete S.attente[k]; }
     if (PAR_ID[p.id]) { S.attente[p.id] = ATTENTE_RATEE; S.dernier = p.id; }
-    if (p.commence) perdreVie();
+    if (p.commence && PAR_ID[p.id] && !estTrouvee(PAR_ID[p.id])) {
+      const avant = S.carnet[p.id];
+      S.carnet[p.id] = { etat: 'vu', date: new Date().toISOString(), fois: ((avant && avant.fois) || 0) + 1 };
+    }
+    if (p.commence && !p.revision) perdreVie();
     S.partie = null;
     sauver(); majEntete();
   }
@@ -836,7 +1271,7 @@
   function versAccueil() {
     if (S.partie && document.querySelector('.carte-indice')) {
       // deux touchers pour abandonner, pour ne pas perdre une vie par mégarde
-      if (Date.now() - abandonArme > 3000) { abandonArme = Date.now(); return bulle('Touchez encore le logo pour abandonner (une vie perdue)'); }
+      if (Date.now() - abandonArme > 3000) { abandonArme = Date.now(); return bulle('Touchez encore le logo pour abandonner (' + (S.partie.revision ? 'aucune vie perdue' : 'une vie perdue') + ')'); }
       abandonArme = 0;
     }
     abandonner();
@@ -845,26 +1280,122 @@
 
   // ================= Écran d'accueil (le menu, 29/11/2026, choix d'Aubin) =================
   // À l'ouverture et en touchant le logo : jouer, le carnet, les vies, les options.
-  function afficherAccueil() {
-    fermerFeuille();
+  function afficherAccueil(garderFeuille) {
+    if (garderFeuille !== true) fermerFeuille();
     majVies();
     const nT = ESP.filter((e) => S.carnet[e.id] && S.carnet[e.id].etat === 'trouve').length;
     const plein = S.vies.n >= VIES_MAX;
-    const jouer = '<button class="btn btn-plein accueil-jouer" id="acc-jouer">Nouvelle rencontre<small>' + (S.illimite ? 'Vies illimitées' : S.vies.n ? 'Trouvez l’animal pour garder votre vie' : 'Plus de vie pour l’instant') + '</small></button>';
+    lireChoixAccueil();
+    const dansChoix = ESP.filter(dansLeChoix), nTc = dansChoix.filter(estTrouvee).length;
+    const ouQuoi = '<div class="ou-quoi">' +
+      '<button class="oq" id="acc-ou"><span class="oq-t">Où</span><span class="oq-v">' + esc(libelleOu(S.ou)) + '</span><span class="oq-fl" aria-hidden="true">›</span></button>' +
+      '<button class="oq" id="acc-quoi"><span class="oq-t">Quoi</span><span class="oq-v">' + esc(libelleQuoi(S.quoi)) + '</span><span class="oq-fl" aria-hidden="true">›</span></button></div>';
+    const vide = choixVide();
+    const jouer = (vide ? '<p class="choix-vide">Aucun animal ouvert pour ce choix. Changez « Où » ou « Quoi ».</p>' : '') + '<button class="btn btn-plein accueil-jouer" id="acc-jouer"' + (vide ? ' disabled' : '') + '>Nouvelle rencontre<small>' + (S.illimite ? 'Vies illimitées' : S.vies.n ? 'Trouvez l’animal pour garder votre vie' : 'Plus de vie pour l’instant') + '</small></button>';
     $('#ecran').innerHTML =
       '<div class="accueil">' +
-      '<h1 class="accueil-nom" aria-label="Bestio">Besti<svg class="logo-o accueil-o" viewBox="0 0 80 100" aria-hidden="true"><circle cx="21" cy="31" r="8"/><circle cx="59" cy="31" r="8"/><circle class="anneau" cx="40" cy="64.7" r="27.3"/><path class="yeux" d="M26.5 63 Q32 56.95 37.5 63 Q32 67.235 26.5 63Z M42.5 63 Q48 56.95 53.5 63 Q48 67.235 42.5 63Z"/></svg></h1><p class="accueil-sous">Les animaux ' + esc(territoiresDuCarnet(lieuxActifs())) + '</p>' +
+      '<h1 class="accueil-nom" aria-label="Bestio">Besti<svg class="logo-o accueil-o" viewBox="0 0 80 100" aria-hidden="true"><circle cx="21" cy="31" r="8"/><circle cx="59" cy="31" r="8"/><circle class="anneau" cx="40" cy="64.7" r="27.3"/><path class="yeux" d="M26.5 63 Q32 56.95 37.5 63 Q32 67.235 26.5 63Z M42.5 63 Q48 56.95 53.5 63 Q48 67.235 42.5 63Z"/></svg></h1><p class="accueil-sous">' + esc(phraseChoix()) + ' · ' + nTc + ' / ' + dansChoix.length + ' dans le carnet</p>' +
+      '<div class="niveau">' + htmlNiveau(nbTrouves()) + boutonOuvertures() + '</div>' +
       '<button class="accueil-vies" id="acc-vies"><span class="coeurs">' + htmlVies() + '</span>' +
       '<span class="accueil-recharge" id="acc-recharge">' + (S.illimite ? 'Vies illimitées' : plein ? 'Réserve pleine' : 'Prochaine vie dans <b id="compte-a-rebours">' + chrono(prochaineVieMs()) + '</b>') + '</span></button>' +
-      '<div class="pile-btn accueil-menu">' + jouer +
+      '<div class="pile-btn accueil-menu">' + ouQuoi + jouer + boutonRates() +
       '<button class="btn btn-doux accueil-carnet" id="acc-carnet">' + ico('carnet') + '<span class="accueil-carnet-txt">Mon carnet<span class="barre"><span style="width:' + (100 * nT / ESP.length) + '%"></span></span></span><b>' + nT + ' / ' + ESP.length + '</b></button>' +
       '<button class="btn btn-lien" id="acc-options">' + ico('options', 'petit') + 'Options</button></div>' +
       '</div>';
     $('#acc-jouer').onclick = nouveauMystere;
+    brancherRates();
+    if ($('#btn-ouvrir')) $('#btn-ouvrir').onclick = () => ouvrirOuverture(afficherAccueil);
+    $('#acc-ou').onclick = ouvrirChoixOu;
+    $('#acc-quoi').onclick = ouvrirChoixQuoi;
     $('#acc-carnet').onclick = afficherCarnet;
     $('#acc-options').onclick = ouvrirOptions;
     $('#acc-vies').onclick = ouvrirVies;
-    window.scrollTo({ top: 0 });
+    if (garderFeuille !== true) window.scrollTo({ top: 0 });
+  }
+
+  // ================= Les menus « Où » et « Quoi » (20/12/2026, choix d'Aubin) =================
+  function libelleOu(ou) {
+    if (!ou || ou === 'tout') return 'Partout';
+    if (ou.startsWith('c:')) return ou.slice(2);
+    if (ou.startsWith('l:')) return nomLieu(ou.slice(2));
+    return 'Partout';
+  }
+  function libelleQuoi(quoi) {
+    if (!quoi || quoi === 'tout') return 'Tous les animaux';
+    if (quoi.startsWith('g:')) return (GROUPES[quoi.slice(2)] || {}).tous || quoi.slice(2);
+    if (quoi.startsWith('f:')) return (FAMILLES[quoi.slice(2)] || {}).nom || quoi.slice(2);
+    return 'Tous les animaux';
+  }
+  // « Les félins d’Afrique », « Tous les animaux du monde » (sous le nom, sur l'accueil)
+  function phraseChoix() {
+    const q = S.quoi || 'tout';
+    let a = q === 'tout' ? 'Les animaux' : q.startsWith('g:') ? (GROUPES[q.slice(2)] || {}).les || 'Les animaux' : 'Les ' + ((FAMILLES[q.slice(2)] || {}).nom || 'animaux').toLowerCase();
+    const o = S.ou || 'tout';
+    if (o === 'tout') return a + ' du monde';
+    if (o.startsWith('c:')) { const c = CONTINENTS.find((x) => x.nom === o.slice(2)); return a + ' ' + (c ? c.de : 'd’ailleurs'); }
+    return a + ' ' + o.slice(2);
+  }
+  // Les continents présents dans le jeu, dans l'ordre de la table ; « Autres lieux » à la fin s'il y en a.
+  function continentsDuJeu() {
+    const lieux = tousLesLieux();
+    const res = CONTINENTS.map((c) => ({ nom: c.nom, lieux: c.lieux.filter((t) => lieux.includes(t)) })).filter((c) => c.lieux.length);
+    const autres = lieux.filter((t) => continentDe(t) === 'Autres lieux');
+    if (autres.length) res.push({ nom: 'Autres lieux', lieux: autres });
+    return res;
+  }
+  // liste : les animaux comptés sur la ligne. o (22/12/2026) : { ferme: avec un cadenas, vide: aucun animal ouvert avec l'autre choix, etoiles: 0 à 4 }
+  function ligneChoix(attr, val, actif, nom, aide, liste, o, ouvert, nbSous) {
+    const n = liste.length, nT = liste.filter(estTrouvee).length, complet = n && nT >= n, bloque = o.ferme || o.vide;
+    const compte = n ? nT + ' sur ' + n : '';
+    const etoiles = o.etoiles === undefined || o.ferme ? '' : '<span class="etoiles" role="img" aria-label="' + pluriel(o.etoiles, 'étoile') + ' sur 4">' + [1, 2, 3, 4].map((i) => ETOILE.replace('class="ico"', 'class="ico' + (i <= o.etoiles ? ' pleine' : '') + '"')).join('') + '</span>';
+    return '<div class="rang-choix' + (nbSous ? ' a-sous' : '') + '"><button class="' + (actif ? 'actif' : '') + (bloque ? ' vide' : '') + (o.ferme ? ' ferme' : '') + '" data-' + attr + '="' + esc(val) + '" aria-pressed="' + actif + '"' + (bloque ? ' disabled' : '') + '>' +
+      (o.ferme ? ico('cadenas') : '<span class="rond"></span>') + '<span class="lieu-nom">' + esc(nom) + (aide ? '<small class="aide">' + esc(aide) + '</small>' : '') + '</span>' +
+      '<small class="compte-choix">' + etoiles + (o.ferme ? 'Fermé' + (nT ? '<br>' + nT + ' au carnet' : '') : o.vide ? 'aucun ici' : (complet ? 'Complet · ' : '') + compte) + '</small></button>' +
+      (nbSous ? '<button class="deplier" aria-expanded="' + !!ouvert + '" aria-label="Voir le détail">' + (ouvert ? '▴' : '▾') + '</button>' : '') + '</div>';
+  }
+  function ouvrirMenu(titre, aide, corps, brancher) {
+    const f = $('#feuille');
+    f.classList.add('feuille-menu');
+    f.innerHTML = '<div class="poignee"></div><h2>' + esc(titre) + '</h2><p class="sous">' + esc(aide) + '</p>' + corps +
+      '<div class="pile-btn"><button class="btn btn-doux" id="btn-fermer-menu">Fermer</button></div>';
+    f.querySelectorAll('.deplier').forEach((b) => {
+      b.onclick = () => { const s = b.parentNode.nextElementSibling, o = s.hidden; s.hidden = !o; b.setAttribute('aria-expanded', o); b.textContent = o ? '▴' : '▾'; };
+    });
+    brancher(f);
+    $('#btn-fermer-menu').onclick = () => fermerFeuille('feuille');
+    $('#voile-feuille').onclick = () => fermerFeuille('feuille');
+    ouvrirFeuille('feuille');
+  }
+  function ouvrirChoixOu() {
+    const ligne = (val, nom, aide, dedans, nbSous) => ligneChoix('ou', val, S.ou === val, nom, aide, ESP.filter((e) => correspondOu(e, val) && correspondQuoi(e, S.quoi)),
+      { ferme: !lieuOuvert(val), vide: !ESP.some((e) => estOuverte(e) && correspondOu(e, val) && correspondQuoi(e, S.quoi)) }, dedans, nbSous);
+    let corps = '<div class="menu-choix">' + ligne('tout', 'Partout', '');
+    for (const c of continentsDuJeu()) {
+      const dedans = S.ou === 'c:' + c.nom || c.lieux.some((t) => S.ou === 'l:' + t), plusieurs = c.lieux.length > 1;
+      corps += ligne('c:' + c.nom, c.nom, c.lieux.map(nomLieu).join(', '), dedans, plusieurs ? c.lieux.length : 0);
+      if (plusieurs) corps += '<div class="sous-choix"' + (dedans ? '' : ' hidden') + '>' + c.lieux.map((t) => ligne('l:' + t, nomLieu(t), '')).join('') + '</div>';
+    }
+    corps += '</div>';
+    ouvrirMenu('Où ?', 'Les rencontres sont tirées ici' + (S.quoi !== 'tout' ? ' (' + libelleQuoi(S.quoi).toLowerCase() + ')' : '') + '. Le carnet garde tous les lieux.' + (continentsFermes().length ? ' Les continents fermés s’ouvrent avec les niveaux.' : ''), corps, (f) => {
+      f.querySelectorAll('[data-ou]').forEach((b) => { b.onclick = () => { S.ou = b.dataset.ou; sauver(); fermerFeuille('feuille'); afficherAccueil(); }; });
+    });
+  }
+  function ouvrirChoixQuoi() {
+    // Les comptes et les étoiles portent sur toute la famille, partout dans le monde (22/12/2026) ; « aucun ici » tient compte de « Où ».
+    const ligne = (val, nom, aide, dedans, nbSous) => ligneChoix('quoi', val, S.quoi === val, nom, aide, ESP.filter((e) => correspondQuoi(e, val)),
+      { ferme: !quoiOuvert(val), vide: !ESP.some((e) => estOuverte(e) && correspondOu(e, S.ou) && correspondQuoi(e, val)), etoiles: val.startsWith('f:') ? S.etoiles[val.slice(2)] || 0 : undefined }, dedans, nbSous);
+    let corps = '<div class="menu-choix">' + ligne('tout', 'Tous les animaux', '');
+    for (const g of Object.keys(GROUPES)) {
+      if (!ESP.some((e) => e.groupe === g)) continue;
+      const fams = Object.keys(FAMILLES).filter((k) => FAMILLES[k].groupe === g && ESP.some((e) => e.fj === k));
+      const dedans = S.quoi === 'g:' + g || fams.some((k) => S.quoi === 'f:' + k), plusieurs = fams.length > 1;
+      corps += ligne('g:' + g, GROUPES[g].tous, '', dedans, plusieurs ? fams.length : 0);
+      if (plusieurs) corps += '<div class="sous-choix"' + (dedans ? '' : ' hidden') + '>' + fams.map((k) => ligne('f:' + k, FAMILLES[k].nom, FAMILLES[k].aide)).join('') + '</div>';
+    }
+    corps += '</div>';
+    ouvrirMenu('Quoi ?', 'Un grand groupe ou une famille. Les étoiles comptent toute la famille, dans le monde entier.' + (famillesFermees().length ? ' Les familles fermées s’ouvrent avec les niveaux.' : ''), corps, (f) => {
+      f.querySelectorAll('[data-quoi]').forEach((b) => { b.onclick = () => { S.quoi = b.dataset.quoi; sauver(); fermerFeuille('feuille'); afficherAccueil(); }; });
+    });
   }
 
   // ================= Écran : le carnet =================
@@ -925,11 +1456,16 @@
     if (vrai(a) && vrai(b) && a !== b) return nombre(a) + ' à ' + nombre(b) + ' ' + unite;
     return (vrai(b) ? (vrai(a) ? '' : 'jusqu’à ') + nombre(b) : 'dès ' + nombre(a)) + ' ' + unite;
   }
+  // Poids arrondi (03/12/2026, choix d'Aubin) : grammes entiers ; moins de 10 kg, un chiffre après la virgule ; sinon kilos entiers.
+  function arrondiKg(x) {
+    if (typeof x !== 'number') return x;
+    return x < 10 ? Math.round(x * 10) / 10 : Math.round(x);
+  }
   function poids(a, b) {
     if (!vrai(a) && !vrai(b)) return '';
     const max = vrai(b) ? b : a;
     if (max < 1) return fourchette(vrai(a) ? Math.round(a * 1000) : a, vrai(b) ? Math.round(b * 1000) : b, 'g');
-    return fourchette(a, b, 'kg');
+    return fourchette(vrai(a) ? arrondiKg(a) : a, vrai(b) ? arrondiKg(b) : b, 'kg');
   }
   function ligneFiche(nom, valeur) {
     if (!vrai(valeur)) return '';
@@ -978,15 +1514,15 @@
       ligneFiche('Trouvée le', dateCourte(c.date)) + ligneFiche('Indices lus', c.indicesLus ? c.indicesLus + ' sur ' + (c.indicesTotal || nbIndices(e)) : '') +
       ligneFiche('Indice gagnant', c.gagnant) + ligneFiche('Mode de réponse', NOM_MODE[c.mode]) + ligneFiche('Points', c.points != null ? String(c.points) : '') + '</div>' +
 
-      '<p class="credit">' + (e.photoProvisoire ? 'Photo à venir.' : 'Photo : ' + esc(e.credit) + (vrai(f.photo_source) ? ' · <a href="' + esc(f.photo_source) + '" target="_blank" rel="noopener">source</a>' : '') + '.') +
-        (f.region_monde ? ' Données : AVONET, EltonTraits, Wikipédia.' : ' Données : Myriade.') + '</p>' +
+      '<p class="credit">' + (e.photoProvisoire ? 'Photo à venir.' : e.photoSilhouette ? 'Pas de photo libre : silhouette à la place.' : 'Photo : ' + esc(e.credit) + (vrai(f.photo_source) ? ' · <a href="' + esc(f.photo_source) + '" target="_blank" rel="noopener">source</a>' : '') + '.') +
+        (f.region_monde ? ' Données : ' + esc(f.sources_donnees || 'AVONET, EltonTraits, Wikipédia') + '.' : ' Données : Myriade.') + '</p>' +
       '<div class="actions-fin pile-btn"><button class="btn btn-doux" id="btn-retour-fiche-bas">Retour</button></div>';
     $('#btn-retour-fiche').onclick = retour; $('#btn-retour-fiche-bas').onclick = retour;
     window.scrollTo({ top: 0 });
   }
 
   function afficherCarnetComplet() {
-    $('#ecran').innerHTML = '<div class="vide-total"><h2>Carnet complet !</h2><p>Vous avez trouvé les ' + ESP.length + ' espèces ' + esc(territoiresDuCarnet()) + '. D’autres territoires arrivent bientôt.</p>' +
+    $('#ecran').innerHTML = '<div class="vide-total"><h2>Carnet complet !</h2><p>Vous avez trouvé les ' + ESP.length + ' espèces du jeu. D’autres lieux arrivent bientôt.</p>' +
       '<div class="pile-btn"><button class="btn btn-plein" id="btn-voir-carnet">Voir le carnet</button></div></div>';
     $('#btn-voir-carnet').onclick = afficherCarnet;
   }
@@ -1006,11 +1542,8 @@
     const f = $('#options');
     let arme = false;
     const dessiner = () => {
-      const lieux = tousLesLieux(), actifs = lieuxActifs();
-      const blocLieux = lieux.length < 2 ? '' : '<div class="option"><div class="option-nom">Lieux des rencontres</div>' +
-        '<div class="lieux">' + lieux.map((t, i) => { const esp = ESP.filter((e) => e.territoire === t), nT = esp.filter(estTrouvee).length, complet = nT >= esp.length;
-          return '<button data-lieu="' + i + '" class="' + (actifs.includes(t) ? 'actif' : '') + (complet ? ' complet' : '') + '" aria-pressed="' + actifs.includes(t) + '"><span class="coche"></span><span class="lieu-nom">' + esc(nomLieu(t)) + '</span><small>' + (complet ? 'Complet · ' : '') + nT + ' / ' + esp.length + '</small></button>'; }).join('') + '</div>' +
-        '<p class="petit-texte" style="margin:8px 0 0">Les rencontres sont tirées dans les lieux cochés' + (S.partie ? ', à partir de la prochaine' : '') + '. Le carnet garde tous les lieux.</p></div>';
+      // Le choix des lieux est passé sur l'accueil (« Où », 20/12/2026).
+      const blocLieux = '';
       f.innerHTML = '<div class="poignee"></div><h2>Options</h2><p class="sous">Réglages enregistrés sur cet appareil.</p>' +
         '<div class="option"><div class="option-nom">Thème</div><div class="segment"><button data-theme="clair" class="' + (S.theme !== 'fonce' ? 'actif' : '') + '">Clair</button><button data-theme="fonce" class="' + (S.theme === 'fonce' ? 'actif' : '') + '">Foncé</button></div></div>' + blocLieux +
         '<div class="option"><div class="option-nom">Ma partie</div><p class="petit-texte" style="margin:0 0 8px">' + Object.values(S.carnet).filter((c) => c.etat === 'trouve').length + ' carte(s) · ' + S.points + ' points · ' + S.compteur + ' rencontre(s) jouée(s)</p>' +
@@ -1020,19 +1553,10 @@
         '<p class="petit-texte version" id="version">Bestio · version ' + VERSION + (S.illimite ? ' · vies illimitées' : '') + '</p>' +
         '<div class="pile-btn"><button class="btn btn-doux" id="btn-fermer-options">Fermer</button></div>';
       f.querySelectorAll('.segment button').forEach((b) => { b.onclick = () => { S.theme = b.dataset.theme; appliquerTheme(); sauver(); dessiner(); }; });
-      f.querySelectorAll('.lieux button').forEach((b) => {
-        b.onclick = () => {
-          const t = lieux[+b.dataset.lieu];
-          if (actifs.includes(t)) {
-            if (actifs.length < 2) return bulle('Gardez au moins un lieu');
-            S.lieux = S.lieux.concat([t]);
-          } else S.lieux = S.lieux.filter((x) => x !== t);
-          sauver(); dessiner();
-        };
-      });
       $('#btn-effacer').onclick = () => {
         if (!arme) { arme = true; return dessiner(); }
         S.carnet = {}; S.points = 0; S.partie = null; S.attente = {}; S.compteur = 0; S.nouveau = null; S.dernier = null; S.sansRare = 0;
+        S.ouverts = null; S.etoiles = {}; lireProgression();
         S.vies = { n: VIES_MAX, depuis: Date.now() };
         sauver(); majEntete(); fermerFeuille('options'); afficherAccueil();
       };
@@ -1074,6 +1598,7 @@
     }
     // nettoie une sauvegarde qui viserait une espèce disparue du lot
     if (S.partie && !PAR_ID[S.partie.id]) S.partie = null;
+    lireProgression();
     abandonner();                               // pas de reprise : une rencontre laissée en cours est abandonnée
     majVies();
     majEntete();
@@ -1082,6 +1607,7 @@
   }
 
   // Accès pour les essais (console du navigateur) : Bestio.etat()
-  window.Bestio = { etat: () => JSON.parse(JSON.stringify(S)), especes: () => ESP, reglages: { VIES_MAX, RECHARGE_MIN, PRIX_VIE } };
+  window.Bestio = { etat: () => JSON.parse(JSON.stringify(S)), especes: () => ESP, reglages: { VIES_MAX, RECHARGE_MIN, PRIX_VIE },
+    progression: { tirer, estOuverte, niveau: niveauJoueur, animauxPour, aFaire: ouverturesAFaire, enCours: ouvertureEnCours, restantes: ouverturesRestantes, ceQuOuvre, continentDe, ratesPrets } };
   demarrer();
 })();
