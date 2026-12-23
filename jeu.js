@@ -24,15 +24,18 @@
   // Tirage selon la rareté (29/11/2026) : une rare sort rarement. Poids d'une espèce dans le tirage :
   const POIDS_TIRAGE = { commun: 1, rare: 0.45, epique: 0.2, legendaire: 0.07 };
   const GARANTIE_RARE = 8;                            // au plus 8 mystères de suite sans Rare (ou mieux) : le 8e en sera une
-  const VERSION = '0.9.1 · 22/12/2026';                 // affichée dans les options ; 5 touchers rapides = vies illimitées (code de triche pour les essais)
+  const VERSION = '0.10 · 23/12/2026';                 // affichée dans les options ; 5 touchers rapides = vies illimitées (code de triche pour les essais)
                                                       // à changer avec : python Outils\changer_version.py 0.4
-  // La progression (22/12/2026, choix d'Aubin) : le niveau vient du nombre d'animaux trouvés, et chaque niveau ouvre quelque chose.
-  // On peut changer ces six lignes après avoir joué : ce qui est déjà ouvert chez un joueur ne se referme jamais.
+  // La progression (22/12/2026, choix d'Aubin) : le niveau vient du nombre d'animaux trouvés.
+  // Lieu par lieu (23/12/2026, choix d'Aubin) : un lieu s'ouvre à mi-chemin du niveau, une famille au passage au niveau suivant.
+  // On peut changer ces lignes après avoir joué : ce qui est déjà ouvert chez un joueur ne se referme jamais.
   const PAS_NIVEAUX = [3, 4, 5, 6, 8, 10, 12];        // animaux à trouver pour passer au niveau 2, puis 3, 4, 5, 6, 7 et 8
   const PAS_SUIVANT = 15;                             // ensuite, autant d'animaux pour chaque niveau
-  const NIVEAUX_CONTINENT = [4, 8, 12, 16];           // ces niveaux ouvrent un continent ; les autres ouvrent une famille
   const FAMILLES_DEPART = ['felins', 'canides', 'gros', 'rapaces', 'ruminants', 'primates'];   // noms courts de la table FAMILLES, plus bas
-  const CONTINENTS_DEPART = ['Europe', 'Afrique'];    // noms de la table CONTINENTS, plus bas
+  const LIEUX_DEPART = ['europe_ouest', 'afrique_est'];   // noms courts de la table LIEUX ; les cartes partent du dernier
+  const MOITIE_LIEU = 0.5;                            // le lieu s'ouvre à cette part du niveau, arrondie au-dessus (3 animaux sur 5)
+  const MIN_ANIMAUX_LIEU = 5;                         // un lieu n'est proposé que s'il apporte au moins autant d'animaux (tant que c'est possible)
+  const PAS_LOIN = 3;                                 // à partir de ce nombre de pas entre voisins, un lieu est « Très loin »
   const NB_FAMILLES_PROPOSEES = 2;                    // familles au choix à chaque ouverture
   // La difficulté (22/12/2026, choix d'Aubin) : chaque animal est très connu (1), connu (2) ou peu connu (3), selon Jeu/notoriete.js
   // (fait par Outils/notoriete.py). Le niveau du joueur décide desquels peuvent sortir. Les points ne changent pas.
@@ -120,9 +123,9 @@
     illimite: lire(CLES.illimite, false), // code de triche : vies illimitées
     sansRare: lire(CLES.sansRare, 0),     // mystères tirés de suite sans Rare ou mieux
     lieux: lire(CLES.lieux, []),          // ancien filtre par lieux des options (02/12/2026) : ne sert plus qu'à reprendre le choix (voir lireChoixAccueil)
-    ou: lire(CLES.ou, null),              // « Où » (20/12/2026) : 'tout', 'c:<continent>' ou 'l:<lieu>'
-    quoi: lire(CLES.quoi, 'tout'),        // « Quoi » (20/12/2026) : 'tout', 'g:<grand groupe>' ou 'f:<famille du joueur>'
-    ouverts: lire(CLES.ouverts, null),    // { familles, continents, faites: nombre d'ouvertures déjà choisies, propose: familles proposées en ce moment }
+    ou: lire(CLES.ou, null),              // « Où » (23/12/2026) : { sauf, choix: [lieux ou 'c:<continent>'] } ; avant : 'tout', 'c:…' ou 'l:<territoire>'
+    quoi: lire(CLES.quoi, 'tout'),        // « Qui » (23/12/2026) : { sauf, choix: [familles ou 'g:<grand groupe>'] } ; avant : 'tout', 'g:…' ou 'f:…'
+    ouverts: lire(CLES.ouverts, null),    // { familles, lieux (dans l'ordre d'ouverture), faites: nombre de moments déjà utilisés, propose: ce qui est proposé en ce moment }
     etoiles: lire(CLES.etoiles, {}),      // famille du joueur -> meilleur nombre d'étoiles atteint
     aide: lire(CLES.aide, false)          // l'explication du premier lancement a été vue (ou n'a plus lieu d'être)
   };
@@ -240,18 +243,60 @@
     return k;
   }
 
-  // Le menu « Où » : les lieux rangés par continent (choix A). Les lieux sont écrits comme dans les pistes (« d’Afrique de l’Est »).
-  // Un lieu absent de la table va dans « Autres lieux » : l'ajouter ici quand un nouveau lot arrive.
-  const CONTINENTS = [
-    { nom: 'Europe', de: 'd’Europe', lieux: ['des Alpes', 'd’Europe du Nord', 'd’Europe de l’Ouest', 'd’Europe centrale et de l’Est', 'd’Europe méditerranéenne'] },
-    { nom: 'Afrique', de: 'd’Afrique', lieux: ['d’Afrique du Nord', 'd’Afrique de l’Ouest', 'd’Afrique centrale', 'd’Afrique de l’Est', 'd’Afrique australe', 'de Madagascar'] },
-    { nom: 'Asie', de: 'd’Asie', lieux: ['du Moyen-Orient', 'd’Asie centrale', 'de Russie d’Asie et de Sibérie', 'd’Inde et d’Asie du Sud', 'de Chine', 'du Japon et de Corée', 'd’Asie du Sud-Est'] },
-    { nom: 'Océanie', de: 'd’Océanie', lieux: ['d’Australie', 'de Nouvelle-Zélande', 'de Nouvelle-Guinée et du Pacifique'] },
-    { nom: 'Amérique du Nord et centrale', de: 'd’Amérique du Nord et centrale', lieux: ['du Canada', 'des États-Unis', 'du Mexique et d’Amérique centrale', 'des Antilles'] },
-    { nom: 'Amérique du Sud', de: 'd’Amérique du Sud', lieux: ['du nord des Andes et des Guyanes', 'du Brésil', 'du Pérou et de Bolivie', 'du Cône sud'] }
-  ];
-  // Ces noms de lieux sont ceux de TERRITOIRES dans Outils\monde\pistes_monde.py (les 28 régions, 20/12/2026).
-  function continentDe(t) { const c = CONTINENTS.find((x) => x.lieux.includes(t)); return c ? c.nom : 'Autres lieux'; }
+  // Les 25 lieux à ouvrir (23/12/2026, choix d'Aubin), rangés par continent. Un lieu regroupe un ou plusieurs « territoires » ;
+  // le territoire (« d’Afrique de l’Est ») reste ce que disent l'annonce et les indices. « voisins » : toujours dans les deux sens.
+  // Un territoire absent de la table devient un lieu à part, dans « Autres lieux », et la console le signale :
+  // l'ajouter ici quand un nouveau lot arrive. L'atelier lit aussi ce bloc, de la table CONTINENTS à la fonction continentDe : garder ces deux noms.
+  const CONTINENTS = ['Europe', 'Afrique', 'Asie', 'Océanie', 'Amérique du Nord et centrale', 'Amérique du Sud'];
+  const LIEUX = {
+    europe_ouest: { nom: 'Alpes et Europe de l’Ouest', continent: 'Europe', territoires: ['des Alpes', 'd’Europe de l’Ouest'], voisins: ['europe_nord', 'europe_sud_est', 'afrique_nord'] },
+    europe_nord: { nom: 'Europe du Nord', continent: 'Europe', territoires: ['d’Europe du Nord'], voisins: ['europe_ouest', 'europe_sud_est', 'canada'] },
+    europe_sud_est: { nom: 'Europe du Sud et de l’Est', continent: 'Europe', territoires: ['d’Europe centrale et de l’Est', 'd’Europe méditerranéenne'], voisins: ['europe_ouest', 'europe_nord', 'afrique_nord', 'asie_centrale'] },
+    afrique_nord: { nom: 'Afrique du Nord', continent: 'Afrique', territoires: ['d’Afrique du Nord'], voisins: ['europe_ouest', 'europe_sud_est', 'afrique_ouest', 'afrique_centrale', 'afrique_est', 'asie_centrale'] },
+    afrique_ouest: { nom: 'Afrique de l’Ouest', continent: 'Afrique', territoires: ['d’Afrique de l’Ouest'], voisins: ['afrique_nord', 'afrique_centrale'] },
+    afrique_centrale: { nom: 'Afrique centrale', continent: 'Afrique', territoires: ['d’Afrique centrale'], voisins: ['afrique_nord', 'afrique_ouest', 'afrique_est', 'afrique_australe'] },
+    afrique_est: { nom: 'Afrique de l’Est', continent: 'Afrique', territoires: ['d’Afrique de l’Est'], voisins: ['afrique_nord', 'afrique_centrale', 'afrique_australe', 'madagascar', 'asie_centrale'] },
+    afrique_australe: { nom: 'Afrique australe', continent: 'Afrique', territoires: ['d’Afrique australe'], voisins: ['afrique_centrale', 'afrique_est', 'madagascar'] },
+    madagascar: { nom: 'Madagascar', continent: 'Afrique', territoires: ['de Madagascar'], voisins: ['afrique_est', 'afrique_australe'] },
+    asie_centrale: { nom: 'Asie centrale, Moyen-Orient et Sibérie', continent: 'Asie', territoires: ['du Moyen-Orient', 'd’Asie centrale', 'de Russie d’Asie et de Sibérie'], voisins: ['europe_sud_est', 'afrique_nord', 'afrique_est', 'asie_sud', 'chine', 'japon_coree', 'etats_unis'] },
+    asie_sud: { nom: 'Inde et Asie du Sud', continent: 'Asie', territoires: ['d’Inde et d’Asie du Sud'], voisins: ['asie_centrale', 'chine', 'asie_sud_est'] },
+    chine: { nom: 'Chine', continent: 'Asie', territoires: ['de Chine'], voisins: ['asie_centrale', 'asie_sud', 'japon_coree', 'asie_sud_est'] },
+    japon_coree: { nom: 'Japon et Corée', continent: 'Asie', territoires: ['du Japon et de Corée'], voisins: ['asie_centrale', 'chine'] },
+    asie_sud_est: { nom: 'Asie du Sud-Est', continent: 'Asie', territoires: ['d’Asie du Sud-Est'], voisins: ['asie_sud', 'chine', 'pacifique', 'australie'] },
+    australie: { nom: 'Australie', continent: 'Océanie', territoires: ['d’Australie'], voisins: ['asie_sud_est', 'pacifique', 'nouvelle_zelande'] },
+    nouvelle_zelande: { nom: 'Nouvelle-Zélande', continent: 'Océanie', territoires: ['de Nouvelle-Zélande'], voisins: ['australie', 'pacifique'] },
+    pacifique: { nom: 'Nouvelle-Guinée et Pacifique', continent: 'Océanie', territoires: ['de Nouvelle-Guinée et du Pacifique'], voisins: ['asie_sud_est', 'australie', 'nouvelle_zelande'] },
+    canada: { nom: 'Canada', continent: 'Amérique du Nord et centrale', territoires: ['du Canada'], voisins: ['etats_unis', 'europe_nord'] },
+    etats_unis: { nom: 'États-Unis', continent: 'Amérique du Nord et centrale', territoires: ['des États-Unis'], voisins: ['canada', 'mexique', 'antilles', 'asie_centrale'] },
+    mexique: { nom: 'Mexique et Amérique centrale', continent: 'Amérique du Nord et centrale', territoires: ['du Mexique et d’Amérique centrale'], voisins: ['etats_unis', 'antilles', 'andes_nord'] },
+    antilles: { nom: 'Antilles', continent: 'Amérique du Nord et centrale', territoires: ['des Antilles'], voisins: ['etats_unis', 'mexique', 'andes_nord'] },
+    andes_nord: { nom: 'Nord des Andes et Guyanes', continent: 'Amérique du Sud', territoires: ['du nord des Andes et des Guyanes'], voisins: ['mexique', 'antilles', 'bresil', 'perou'] },
+    bresil: { nom: 'Brésil', continent: 'Amérique du Sud', territoires: ['du Brésil'], voisins: ['andes_nord', 'perou', 'cone_sud'] },
+    perou: { nom: 'Pérou et Bolivie', continent: 'Amérique du Sud', territoires: ['du Pérou et de Bolivie'], voisins: ['andes_nord', 'bresil', 'cone_sud'] },
+    cone_sud: { nom: 'Cône sud', continent: 'Amérique du Sud', territoires: ['du Cône sud'], voisins: ['bresil', 'perou'] }
+  };
+  // Ces noms de territoires sont ceux de TERRITOIRES dans Outils\monde\pistes_monde.py (les 28 régions, 20/12/2026), plus « des Alpes ».
+  const LIEU_DE = {};                                 // territoire -> nom court du lieu
+  for (const k in LIEUX) {
+    for (const t of LIEUX[k].territoires) LIEU_DE[t] = k;
+    for (const v of LIEUX[k].voisins) if ((!LIEUX[v] || !LIEUX[v].voisins.includes(k)) && window.console) console.warn('Bestio : « ' + k + ' » et « ' + v + ' » doivent être voisins dans les deux sens');
+  }
+  function lieuDe(t) {
+    if (!LIEU_DE[t]) {
+      LIEU_DE[t] = t;
+      LIEUX[t] = { nom: nomLieu(t), continent: 'Autres lieux', territoires: [t], voisins: [] };
+      if (window.console) console.warn('Bestio : territoire « ' + t + ' » absent de la table LIEUX');
+    }
+    return LIEU_DE[t];
+  }
+  function continentDe(t) { return LIEUX[lieuDe(t)].continent; }
+  function nomLieu(t) { const n = t.replace(/^(des |du |de la |de l’|de l'|d’|d'|de )/, '').replace(/ et d’| et d'/, ' et '); return n.charAt(0).toUpperCase() + n.slice(1); }
+  // Combien de pas pour aller du lieu « depart » à chaque autre, de voisin en voisin (un lieu sans voisin n'y est pas).
+  function pasDepuis(depart) {
+    const pas = { [depart]: 0 }, file = [depart];
+    for (const k of file) for (const v of (LIEUX[k] || { voisins: [] }).voisins) if (!(v in pas)) { pas[v] = pas[k] + 1; file.push(v); }
+    return pas;
+  }
 
   // ================= Les espèces =================
   let ESP = [];          // dans l'ordre du carnet
@@ -274,13 +319,14 @@
         id: p.id, n: i + 1, nom: p.nom_courant, sci: f.nom_scientifique || '',
         feminin: (p.genre || f.genre_nom) === 'féminin',
         groupe: p.groupe, famille: f.famille_jeu || '', ordre: f.ordre || '',
-        fj: familleJoueur(p.nom_courant, p.groupe, f.famille_jeu || ''),   // famille du joueur (menu « Quoi »)
+        fj: familleJoueur(p.nom_courant, p.groupe, f.famille_jeu || ''),   // famille du joueur (menu « Qui »)
         rarete: rarete, statut: f.statut_france || '',
         connu: NOMS_CONNUS[connus[p.id]] ? connus[p.id] : 3,   // 1 très connu, 2 connu, 3 peu connu (ou absent du fichier)
         piste: p.piste,
         sosies: (f.sosies || '').split(';').map((s) => s.trim()).filter(Boolean),
         reperes: [f.repere_1, f.repere_2, f.repere_3].filter(Boolean),
         territoire: p.territoire || TERRITOIRE,
+        lieu: lieuDe(p.territoire || TERRITOIRE),        // le lieu à ouvrir (menu « Où »)
         photo: base + photo,
         mini: base + (f.mini || photo.replace(/^Images\//, 'Images/mini/')),   // miniature de 360 px (carnet)
         photoProvisoire: !!f.photo_provisoire,
@@ -320,7 +366,7 @@
 
   // ================= La progression (22/12/2026, choix d'Aubin) =================
   // Tout part du carnet : pas d'expérience, pas de compteur en plus. Le nombre d'animaux trouvés donne le niveau ;
-  // chaque niveau à partir du 2 donne droit à une ouverture (une famille, ou un continent aux niveaux NIVEAUX_CONTINENT).
+  // chaque niveau donne deux ouvertures : un lieu à mi-chemin, une famille au passage au niveau suivant (23/12/2026).
   function animauxPour(niveau) {                      // animaux trouvés qu'il faut pour atteindre ce niveau
     let t = 0;
     for (let i = 0; i < niveau - 1; i++) t += i < PAS_NIVEAUX.length ? PAS_NIVEAUX[i] : PAS_SUIVANT;
@@ -332,63 +378,100 @@
   function niveauJoueur() { return niveauPour(nbTrouves()); }
 
   function familleOuverte(fj) { return S.ouverts.familles.includes(fj); }
-  function continentOuvert(nom) { return S.ouverts.continents.includes(nom); }
-  function estOuverte(e) { return familleOuverte(e.fj) && continentOuvert(continentDe(e.territoire)); }
+  function lieuOuvert(k) { return S.ouverts.lieux.includes(k); }
+  function estOuverte(e) { return familleOuverte(e.fj) && lieuOuvert(e.lieu); }
   function famillesFermees() { return [...new Set(ESP.map((e) => e.fj))].filter((k) => !familleOuverte(k)); }
-  function continentsFermes() { return continentsDuJeu().map((c) => c.nom).filter((n) => !continentOuvert(n)); }
-  // Une famille n'est proposée que si elle a au moins un animal dans les continents ouverts.
-  function famillesPossibles() { return famillesFermees().filter((k) => ESP.some((e) => e.fj === k && continentOuvert(continentDe(e.territoire)))); }
+  function lieuxFermes() { return [...new Set(ESP.map((e) => e.lieu))].filter((k) => !lieuOuvert(k)); }
+  // Une famille n'est proposée que si elle a au moins un animal dans les lieux ouverts.
+  function famillesPossibles() { return famillesFermees().filter((k) => ESP.some((e) => e.fj === k && lieuOuvert(e.lieu))); }
+  // Ce qu'un lieu fermé apporterait tout de suite : ses animaux pas encore trouvés, dans les familles ouvertes.
+  function nouveauxDans(lieu) { return ESP.filter((e) => e.lieu === lieu && familleOuverte(e.fj) && !estTrouvee(e)).length; }
 
-  // Lit la sauvegarde (ou part des réglages du haut). Une famille ou un continent ouvert ne se referme jamais.
+  // Lit la sauvegarde (ou part des réglages du haut). Une famille ou un lieu ouvert ne se referme jamais.
   function lireProgression() {
     const o = S.ouverts && typeof S.ouverts === 'object' ? S.ouverts : {};
     const liste = (x) => (Array.isArray(x) ? x : []);
+    let lieux = liste(o.lieux).filter((k) => LIEUX[k]);
+    // Un joueur d'avant le 23/12/2026 avait des continents entiers : il garde tous leurs lieux. Converti une seule fois.
+    // (Sans « ouverts » mais avec des rencontres déjà jouées : un joueur d'avant la progression, traité de la même façon.)
+    const ancien = !Array.isArray(o.lieux) && (Array.isArray(o.continents) || S.compteur > 0 || Object.keys(S.carnet).length > 0);
+    if (ancien) {
+      const continents = ['Europe', 'Afrique'].concat(liste(o.continents));
+      lieux = Object.keys(LIEUX).filter((k) => continents.includes(LIEUX[k].continent) && !LIEUX_DEPART.includes(k)).concat(LIEUX_DEPART);
+    }
     S.ouverts = {
       familles: [...new Set(FAMILLES_DEPART.concat(liste(o.familles)))],
-      continents: [...new Set(CONTINENTS_DEPART.concat(liste(o.continents)))],
+      lieux: [...new Set(LIEUX_DEPART.filter((k) => !lieux.includes(k)).concat(lieux))],   // l'ordre compte : le dernier sert de point de départ
       faites: o.faites > 0 ? Math.floor(o.faites) : 0,
       propose: liste(o.propose)
     };
     if (!S.etoiles || typeof S.etoiles !== 'object') S.etoiles = {};
     majEtoiles();
+    if (ancien) sauver();
   }
 
-  // Les ouvertures se font une par une, dans l'ordre des niveaux : la première compte pour le niveau 2, etc.
-  function ouverturesRestantes() { return famillesFermees().length + continentsFermes().length; }
-  function ouverturesAFaire() { return Math.max(0, Math.min(niveauJoueur() - 1 - S.ouverts.faites, ouverturesRestantes())); }
-  // Ce qu'ouvre un niveau à venir : 'continent', 'famille' ou null (tout est ouvert).
-  function ceQuOuvre(niveau) {
-    if (niveau < S.ouverts.faites + 2) return null;   // déjà utilisée en avance
-    let f = famillesFermees().length, c = continentsFermes().length;
-    for (let n = S.ouverts.faites + 2; f + c > 0; n++) {
-      const type = c && (NIVEAUX_CONTINENT.includes(n) || !f) ? 'continent' : 'famille';
-      if (n >= niveau) return type;
-      if (type === 'continent') c -= 1; else f -= 1;
+  // Les ouvertures se font une par une, dans l'ordre des « moments ». Moment 0 : le lieu du niveau 1 ; moment 1 : la famille du
+  // passage au niveau 2 ; moment 2 : le lieu du niveau 2… Pair : un lieu ; impair : une famille. S'il n'y en a plus, l'autre.
+  function moitieNiveau(n) { return Math.ceil((animauxPour(n + 1) - animauxPour(n)) * MOITIE_LIEU); }
+  function momentsPour(nb) { const n = niveauPour(nb); return 2 * (n - 1) + (nb - animauxPour(n) >= moitieNiveau(n) ? 1 : 0); }   // moments atteints
+  function typeMoment(moment, familles, lieux) { return lieux && (moment % 2 === 0 || !familles) ? 'lieu' : 'famille'; }
+  function ouverturesRestantes() { return famillesFermees().length + lieuxFermes().length; }
+  function ouverturesAFaire() { return Math.max(0, Math.min(momentsPour(nbTrouves()) - S.ouverts.faites, ouverturesRestantes())); }
+  // Ce qu'ouvre un moment à venir : 'lieu', 'famille' ou null (tout est ouvert, ou moment déjà utilisé en avance).
+  function ceQuOuvre(moment) {
+    let f = famillesFermees().length, l = lieuxFermes().length;
+    for (let m = S.ouverts.faites; m <= moment && f + l > 0; m++) {
+      const type = typeMoment(m, f, l);
+      if (m === moment) return type;
+      if (type === 'lieu') l -= 1; else f -= 1;
     }
     return null;
   }
-  // L'ouverture à faire maintenant : son niveau, son type et ce qu'on peut choisir. Les familles tirées au hasard sont
-  // gardées en sauvegarde : recharger la page ne les change pas.
+  // Les deux lieux proposés : un proche et un lointain, comptés en pas depuis le dernier lieu ouvert.
+  function pasDuDernier() {
+    const pas = pasDepuis(S.ouverts.lieux[S.ouverts.lieux.length - 1]);
+    return (k) => (k in pas ? pas[k] : 99);           // sans voisin : le plus loin possible
+  }
+  function lieuxProposes() {
+    const fermes = lieuxFermes(), pas = pasDuDernier();
+    let candidats = fermes.filter((k) => nouveauxDans(k) >= MIN_ANIMAUX_LIEU);
+    if (!candidats.length) candidats = fermes;
+    // Un seul lieu assez riche, mais d'autres encore fermés : le plus fourni d'entre eux complète le choix.
+    if (candidats.length === 1 && fermes.length > 1) candidats = candidats.concat(fermes.filter((k) => k !== candidats[0]).sort((a, b) => nouveauxDans(b) - nouveauxDans(a))[0]);
+    const auHasard = (t) => t[Math.floor(Math.random() * t.length)];
+    const proche = (t) => { const min = Math.min(...t.map(pas)); return auHasard(t.filter((k) => pas(k) === min)); };
+    const loin = (t) => { const max = Math.max(...t.map(pas)); return auHasard(t.filter((k) => pas(k) >= Math.min(max, PAS_LOIN))); };
+    const choix = S.ouverts.propose.filter((k) => candidats.includes(k)).slice(0, 2);
+    if (!choix.length) choix.push(proche(candidats));
+    const autres = candidats.filter((k) => !choix.includes(k));
+    if (choix.length < 2 && autres.length) choix.push(pas(choix[0]) >= PAS_LOIN ? proche(autres) : loin(autres));
+    return choix.sort((a, b) => pas(a) - pas(b));     // la carte proche d'abord
+  }
+  // L'ouverture à faire maintenant : son moment, son type et ce qu'on peut choisir. Ce qui est tiré au hasard est
+  // gardé en sauvegarde : recharger la page ne le change pas.
   function ouvertureEnCours() {
-    const niveau = S.ouverts.faites + 2, continents = continentsFermes(), possibles = famillesPossibles();
-    if (continents.length && (NIVEAUX_CONTINENT.includes(niveau) || !possibles.length)) return { niveau: niveau, type: 'continent', choix: continents };
-    if (!possibles.length) return null;
-    const gardees = S.ouverts.propose.filter((k) => possibles.includes(k));
-    const autres = melanger(possibles.filter((k) => !gardees.includes(k)));
-    const choix = gardees.concat(autres).slice(0, NB_FAMILLES_PROPOSEES);
+    const moment = S.ouverts.faites, possibles = famillesPossibles();
+    const type = typeMoment(moment, possibles.length, lieuxFermes().length);
+    let choix;
+    if (type === 'lieu') choix = lieuxProposes();
+    else {
+      const gardees = S.ouverts.propose.filter((k) => possibles.includes(k));
+      choix = gardees.concat(melanger(possibles.filter((k) => !gardees.includes(k)))).slice(0, NB_FAMILLES_PROPOSEES);
+    }
+    if (!choix.length) return null;
     if (choix.join() !== S.ouverts.propose.join()) { S.ouverts.propose = choix; sauver(); }
-    return { niveau: niveau, type: 'famille', choix: choix };
+    return { moment: moment, niveau: Math.floor((moment + 1) / 2) + 1, type: type, choix: choix };
   }
   function ouvrir(type, nom) {
     const o = ouvertureEnCours();
     if (!o || o.type !== type || !o.choix.includes(nom)) return false;
-    (type === 'continent' ? S.ouverts.continents : S.ouverts.familles).push(nom);
+    (type === 'lieu' ? S.ouverts.lieux : S.ouverts.familles).push(nom);
     S.ouverts.faites += 1; S.ouverts.propose = [];
     sauver(); return true;
   }
 
   // Quatre étoiles par famille : au quart, à la moitié, aux trois quarts, au complet. Tous les animaux de la famille comptent,
-  // continents fermés compris. On garde le meilleur nombre atteint : un nouveau lot n'enlève pas d'étoile.
+  // lieux fermés compris. On garde le meilleur nombre atteint : un nouveau lot n'enlève pas d'étoile.
   function majEtoiles() {
     const n = {}, t = {};
     for (const e of ESP) { n[e.fj] = (n[e.fj] || 0) + 1; if (estTrouvee(e)) t[e.fj] = (t[e.fj] || 0) + 1; }
@@ -405,42 +488,91 @@
   function pointsBase(lus) { return Math.max(1, POINTS_DEPART + 1 - lus); }
   function pointsPour(e, lus, mode) { return pointsBase(lus) * MULTI[mode]; }
 
-  // « Où » et « Quoi » sur l'accueil (20/12/2026, choix d'Aubin) : un seul choix à la fois (choix B), ou « Partout » / « Tous ».
-  // Remplace le filtre par lieux des options (02/12/2026).
-  function tousLesLieux() { return [...new Set(ESP.map((e) => e.territoire))]; }
-  function nomLieu(t) { const n = t.replace(/^(des |du |de la |de l’|de l'|d’|d'|de )/, '').replace(/ et d’| et d'/, ' et '); return n.charAt(0).toUpperCase() + n.slice(1); }
+  // « Où » et « Qui » sur l'accueil : des listes à cocher (23/12/2026, choix d'Aubin). Le code garde le mot « quoi » pour « Qui ».
+  // Un choix enregistré : { sauf: vrai ou faux, choix: [clés] }. sauf vrai : tout, sauf ces clés ; sauf faux : seulement ces clés.
+  // Une clé est une ligne (un lieu, une famille) ou un titre entier (« c:Afrique », « g:Oiseaux »), qui comprend aussi ce qui s'ouvrira plus tard.
+  const MENUS = {
+    ou: {
+      tout: 'Partout', sauf: 'Partout sauf ', rien: 'Aucun lieu coché', mot: ' lieux',
+      nom: (k) => (k.startsWith('c:') ? k.slice(2) : LIEUX[k].nom),
+      titreDe: (k) => 'c:' + LIEUX[k].continent, ouvert: (k) => lieuOuvert(k), ligneDe: (e) => e.lieu,
+      titres: () => CONTINENTS.concat('Autres lieux').map((c) => ({ cle: 'c:' + c, lignes: Object.keys(LIEUX).filter((k) => LIEUX[k].continent === c) }))
+    },
+    quoi: {
+      tout: 'Tous les animaux', sauf: 'Tous sauf ', rien: 'Aucune famille cochée', mot: ' familles',
+      nom: (k) => { if (!k.startsWith('g:')) return FAMILLES[k].nom; const n = GROUPES[k.slice(2)].les.slice(4); return n.charAt(0).toUpperCase() + n.slice(1); },
+      titreDe: (k) => 'g:' + FAMILLES[k].groupe, ouvert: (k) => familleOuverte(k), ligneDe: (e) => e.fj,
+      titres: () => Object.keys(GROUPES).map((g) => ({ cle: 'g:' + g, lignes: Object.keys(FAMILLES).filter((k) => FAMILLES[k].groupe === g) }))
+    }
+  };
+  // Les titres et leurs lignes, sans ce qui n'a aucun animal dans le jeu.
+  function titresDuMenu(m) {
+    const la = new Set(ESP.map(MENUS[m].ligneDe));
+    return MENUS[m].titres().map((t) => ({ cle: t.cle, lignes: t.lignes.filter((k) => la.has(k)) })).filter((t) => t.lignes.length);
+  }
+  function estCochee(m, ligne) { const q = S[m]; return (q.choix.includes(ligne) || q.choix.includes(MENUS[m].titreDe(ligne))) !== q.sauf; }
+  function lignesOuvertes(m) { return titresDuMenu(m).flatMap((t) => t.lignes).filter(MENUS[m].ouvert); }
+  // L'état d'une case, d'après ses lignes ouvertes : 'true', 'false' ou 'mixed' (un trait).
+  function etatCase(m, lignes) {
+    const o = lignes.filter(MENUS[m].ouvert), n = o.filter((k) => estCochee(m, k)).length;
+    return !n ? 'false' : n === o.length ? 'true' : 'mixed';
+  }
+  // On touche une case : une ligne, un titre, ou '*' (la première ligne). Une case à trait coche tout.
+  function toucherCase(m, cle) {
+    const M = MENUS[m], titres = titresDuMenu(m), ouvertes = lignesOuvertes(m), avant = S[m];
+    const titre = titres.find((t) => t.cle === cle);
+    const cibles = cle === '*' ? ouvertes : titre ? titre.lignes.filter(M.ouvert) : ouvertes.filter((k) => k === cle);
+    const coches = new Set(ouvertes.filter((k) => estCochee(m, k))), decocher = cibles.every((k) => coches.has(k));
+    cibles.forEach((k) => { if (decocher) coches.delete(k); else coches.add(k); });
+    const sauf = ouvertes.length - coches.size < coches.size, choix = [];      // on garde la liste la plus courte
+    for (const t of titres) {
+      const o = t.lignes.filter(M.ouvert), aPart = o.filter((k) => coches.has(k) !== sauf);
+      if (!aPart.length) continue;
+      // Le titre entier plutôt que ses lignes : s'il en a au moins deux, ou si c'est lui qu'on a touché.
+      const entier = aPart.length === o.length && (o.length > 1 || cle === t.cle || (avant.sauf === sauf && avant.choix.includes(t.cle)));
+      choix.push(...(entier ? [t.cle] : aPart));
+    }
+    S[m] = { sauf: sauf, choix: choix };
+    sauver();
+  }
+  // Ce qu'on lit sur l'accueil et en haut du menu : « Partout sauf Europe », « Afrique, Brésil », « 5 lieux ».
+  function libelleChoix(m) {
+    const M = MENUS[m], q = S[m];
+    if (!q.choix.length) return q.sauf ? M.tout : M.rien;
+    return (q.sauf ? M.sauf : '') + (q.choix.length < 3 ? q.choix.map(M.nom).join(', ') : lignesOuvertes(m).filter((k) => estCochee(m, k) !== q.sauf).length + M.mot);
+  }
   function estTrouvee(e) { return !!S.carnet[e.id] && S.carnet[e.id].etat === 'trouve'; }
-  function correspondOu(e, ou) {
-    if (!ou || ou === 'tout') return true;
-    if (ou.startsWith('c:')) return continentDe(e.territoire) === ou.slice(2);
-    if (ou.startsWith('l:')) return e.territoire === ou.slice(2);
-    return true;
-  }
-  function correspondQuoi(e, quoi) {
-    if (!quoi || quoi === 'tout') return true;
-    if (quoi.startsWith('g:')) return e.groupe === quoi.slice(2);
-    if (quoi.startsWith('f:')) return e.fj === quoi.slice(2);
-    return true;
-  }
-  function dansLeChoix(e) { return correspondOu(e, S.ou) && correspondQuoi(e, S.quoi); }
-  // Reprend l'ancien filtre des options : un seul lieu coché devient « Où : ce lieu », sinon « Partout ».
-  // Un choix qui ne correspond plus à aucune espèce (lieu retiré…) revient à « Partout » / « Tous ».
+  function correspondOu(e) { return estCochee('ou', e.lieu); }
+  function correspondQuoi(e) { return estCochee('quoi', e.fj); }
+  function dansLeChoix(e) { return correspondOu(e) && correspondQuoi(e); }
+  // Une seule famille cochée : l'annonce la nomme et « Choisir » y reste.
+  function familleSeule() { const f = lignesOuvertes('quoi').filter((k) => estCochee('quoi', k)); return f.length === 1 ? f[0] : null; }
+
+  // Lit les deux choix enregistrés. Reprend ceux d'avant le 23/12/2026 : 'tout', 'c:…', 'l:<territoire>', 'g:…', 'f:…'.
+  // Un choix qui ne correspond plus à rien d'ouvert (lieu retiré…) revient à « Partout » / « Tous les animaux ».
   function lireChoixAccueil() {
-    if (S.ou === null) {
-      const coches = tousLesLieux().filter((x) => !S.lieux.includes(x));
+    if (S.ou === null) {                              // filtre par lieux des options (02/12/2026) : un seul lieu coché est repris
+      const coches = [...new Set(ESP.map((e) => e.territoire))].filter((x) => !S.lieux.includes(x));
       S.ou = coches.length === 1 && S.lieux.length ? 'l:' + coches[0] : 'tout';
     }
-    if (!lieuOuvert(S.ou)) S.ou = 'tout';
-    if (!quoiOuvert(S.quoi)) S.quoi = 'tout';
+    for (const m of ['ou', 'quoi']) {
+      let q = S[m];
+      if (typeof q === 'string') {
+        const cle = q.startsWith('l:') ? LIEU_DE[q.slice(2)] : q.startsWith('f:') ? q.slice(2) : q;
+        q = q === 'tout' ? null : { sauf: false, choix: [cle] };
+      }
+      if (!q || !Array.isArray(q.choix)) q = { sauf: true, choix: [] };
+      const connues = new Set(titresDuMenu(m).flatMap((t) => [t.cle].concat(t.lignes)));
+      const choix = q.choix.filter((k) => connues.has(k));
+      S[m] = { sauf: !!q.sauf, choix: choix };
+      if (!q.sauf && q.choix.length && !lignesOuvertes(m).some((k) => estCochee(m, k))) S[m] = { sauf: true, choix: [] };
+    }
   }
-  // Ce qui est fermé (22/12/2026) ne se choisit pas : un choix enregistré devenu fermé revient aussi à « Partout » / « Tous ».
-  function lieuOuvert(ou) { return ou === 'tout' || ESP.some((e) => correspondOu(e, ou) && continentOuvert(continentDe(e.territoire))); }
-  function quoiOuvert(quoi) { return quoi === 'tout' || ESP.some((e) => correspondQuoi(e, quoi) && familleOuverte(e.fj)); }
-  // Un couple sans aucun animal ouvert (les félins d'Océanie) : l'accueil le dit et ne lance rien.
+  // Rien de coché, ou un couple sans aucun animal ouvert (les félins d'Océanie) : l'accueil le dit et ne lance rien.
   function choixVide() { return !ESP.some((e) => estOuverte(e) && dansLeChoix(e)); }
 
   // La difficulté : ne garde que les animaux permis par le niveau. S'il n'y en a aucun, prend le groupe suivant (connus, puis
-  // peu connus) dans la même liste : le choix « Où » / « Quoi » du joueur passe avant la difficulté.
+  // peu connus) dans la même liste : le choix « Où » / « Qui » du joueur passe avant la difficulté.
   function permisParNiveau(liste) {
     const niveau = niveauJoueur();
     for (let max = niveau >= NIVEAU_PEU_CONNUS ? 3 : niveau >= NIVEAU_CONNUS ? 2 : 1; max < 3; max++) {
@@ -461,8 +593,8 @@
     const ouvertes = ESP.filter((e) => !estTrouvee(e) && estOuverte(e));      // seulement ce qui est ouvert (22/12/2026)
     let pasTrouvees = ouvertes.filter(dansLeChoix);
     // Tout est trouvé dans le choix (règle C d'Aubin du 02/12/2026, gardée) : on tire ailleurs, sans message.
-    // Choix de Claude à relire : d'abord la même famille ou le même groupe partout, puis n'importe où.
-    if (!pasTrouvees.length) pasTrouvees = ouvertes.filter((e) => correspondQuoi(e, S.quoi));
+    // Choix de Claude à relire : d'abord les mêmes familles partout, puis n'importe où.
+    if (!pasTrouvees.length) pasTrouvees = ouvertes.filter(correspondQuoi);
     if (!pasTrouvees.length) pasTrouvees = ouvertes;
     if (!pasTrouvees.length) return null;
     let choix = pasTrouvees.filter((e) => !(S.attente[e.id] > 0) && e.id !== S.dernier);
@@ -483,7 +615,7 @@
     return tiree;
   }
 
-  // Ce que dit l'annonce : la famille si le joueur l'a choisie (choix A du 20/12/2026), sinon le grand groupe.
+  // Ce que dit l'annonce : la famille si le joueur n'a coché qu'elle (choix A du 20/12/2026), sinon le grand groupe.
   function departDe(e, p) {
     if (p && p.quoi && p.quoi.startsWith('f:') && FAMILLES[p.quoi.slice(2)]) return FAMILLES[p.quoi.slice(2)].un;
     return (GROUPES[e.groupe] || {}).depart || 'Un animal';
@@ -627,8 +759,8 @@
     majEntete();
     S.compteur += 1;
     // commence : faux tant que l'annonce (lieu et groupe, en pleine page) est à l'écran
-    // quoi : la famille choisie par le joueur, si l'espèce tirée en fait partie (l'annonce la dit, « Choisir » y reste)
-    const quoi = S.quoi && S.quoi.startsWith('f:') && correspondQuoi(e, S.quoi) ? S.quoi : null;
+    // quoi : la seule famille cochée par le joueur, si l'espèce tirée en fait partie (l'annonce la dit, « Choisir » y reste)
+    const quoi = familleSeule() === e.fj ? 'f:' + e.fj : null;
     S.partie = { id: e.id, lus: 1, vue: 0, nette: false, numero: S.compteur, mode: null, choix: null, commence: false, quoi: quoi };
     sauver();
     afficherMystere();
@@ -1171,11 +1303,15 @@
 
   // ================= Le niveau à l'écran et le moment d'ouverture (22/12/2026) =================
   function pluriel(n, mot) { return n + ' ' + mot + (n > 1 ? 's' : ''); }
+  // La phrase dit la prochaine ouverture : le lieu à mi-chemin, puis ce qu'ouvre le niveau suivant (23/12/2026).
   function htmlNiveau(nb) {
-    const n = niveauPour(nb), bas = animauxPour(n), haut = animauxPour(n + 1), reste = haut - nb, type = ceQuOuvre(n + 1);
+    const n = niveauPour(nb), bas = animauxPour(n), haut = animauxPour(n + 1);
+    const encore = (x) => 'Encore ' + (x > 1 ? x + ' animaux' : 'un animal') + ' avant ';
+    const avantMoitie = bas + moitieNiveau(n) - nb, milieu = avantMoitie > 0 ? ceQuOuvre(2 * (n - 1)) : null, type = ceQuOuvre(2 * n - 1);
     return '<div class="niveau-tete"><b>Niveau ' + n + '</b><span>' + (nb - bas) + ' / ' + (haut - bas) + '</span></div>' +
       '<div class="barre"><div style="width:' + (100 * (nb - bas) / (haut - bas)) + '%"></div></div>' +
-      '<p>Encore ' + (reste > 1 ? reste + ' animaux' : 'un animal') + ' avant le niveau ' + (n + 1) + (type ? ', qui ouvre ' + (type === 'continent' ? 'un continent' : 'une famille') : '') + '.</p>';
+      '<p>' + (milieu ? encore(avantMoitie) + (milieu === 'lieu' ? 'un nouveau lieu' : 'une nouvelle famille')
+        : encore(haut - nb) + 'le niveau ' + (n + 1) + (type ? ', qui ouvre ' + (type === 'lieu' ? 'un lieu' : 'une famille') : '')) + '.</p>';
   }
   // Sur l'accueil : le niveau en une seule ligne, sans phrase (22/12/2026, choix d'Aubin).
   function ligneNiveau(nb) {
@@ -1186,7 +1322,7 @@
     const n = ouverturesAFaire();
     return n ? '<button class="btn btn-ouvrir" id="btn-ouvrir">' + pluriel(n, 'ouverture') + ' à choisir</button>' : '';
   }
-  // Fin d'une rencontre gagnée : la barre avance ; si un niveau est passé, il s'affiche, puis le choix s'ouvre.
+  // Fin d'une rencontre gagnée : la barre avance ; si un niveau est passé, il s'affiche. Puis le choix s'ouvre (niveau ou mi-niveau).
   function avancerNiveau(r) {
     const boite = $('#bloc-niveau'), nb = nbTrouves();
     const finale = (passe) => {
@@ -1196,7 +1332,7 @@
     };
     if (r.niveauVu) return finale(false);            // on revient de la fiche complète : pas d'animation deux fois
     r.niveauVu = true;
-    const passe = niveauPour(nb) > niveauPour(r.trouvesAvant);
+    const passe = niveauPour(nb) > niveauPour(r.trouvesAvant), ouvre = momentsPour(nb) > momentsPour(r.trouvesAvant);
     boite.innerHTML = '<div class="niveau">' + htmlNiveau(r.trouvesAvant) + '</div>';
     const b = animauxPour(niveauPour(r.trouvesAvant)), h = animauxPour(niveauPour(r.trouvesAvant) + 1);
     const encoreLa = () => boite.isConnected;
@@ -1204,15 +1340,15 @@
     setTimeout(() => {
       if (!encoreLa()) return;
       finale(passe);
-      if (passe && ouverturesAFaire()) setTimeout(() => { if (encoreLa() && $('#decouverte').hidden && !document.querySelector('.feuille.ouverte') && $('#btn-ouvrir')) $('#btn-ouvrir').click(); }, 1100);
+      if (ouvre && ouverturesAFaire()) setTimeout(() => { if (encoreLa() && $('#decouverte').hidden && !document.querySelector('.feuille.ouverte') && $('#btn-ouvrir')) $('#btn-ouvrir').click(); }, 1100);
     }, 1150);
   }
 
-  // Trois silhouettes pour une famille ou un continent, d'animaux bien différents (genres différents, familles différentes pour un continent).
-  function silhouettesPour(liste, continent) {
+  // Trois silhouettes pour une famille ou un lieu, d'animaux bien différents (genres différents, familles différentes pour un lieu).
+  function silhouettesPour(liste, lieu) {
     const vus = new Set(), res = [];
     for (const e of melanger(liste)) {
-      const cle = continent ? e.fj : e.sci.split(' ')[0];
+      const cle = lieu ? e.fj : e.sci.split(' ')[0];
       if (!e.silhouette || vus.has(cle)) continue;
       vus.add(cle); res.push(e.silhouette);
       if (res.length === 3) break;
@@ -1229,17 +1365,21 @@
     const fermer = () => { vivant = false; document.body.classList.remove('en-ouverture'); d.hidden = true; d.innerHTML = ''; d.className = 'decouverte'; d.onclick = null; apres(); };
     if (!o || !(enAvance || ouverturesAFaire())) return fermer();
     fermerFeuille();
-    const continent = o.type === 'continent';
-    const nomDe = (k) => (continent ? k : FAMILLES[k].nom);
-    const ici = (k) => ESP.filter((e) => (continent ? continentDe(e.territoire) === k && familleOuverte(e.fj) : e.fj === k && continentOuvert(continentDe(e.territoire))));
+    const lieu = o.type === 'lieu', pas = pasDuDernier(), une = o.choix.length === 1;
     const infos = o.choix.map((k) => {
-      const dedans = ici(k), n = dedans.filter((e) => !estTrouvee(e)).length;
-      return { k: k, nom: nomDe(k), n: n, compte: !n ? 'Aucun animal pour l’instant' : n > 1 ? n + ' nouveaux animaux' : '1 nouvel animal', sils: silhouettesPour(dedans.length ? dedans : ESP.filter((e) => continentDe(e.territoire) === k), continent) };
+      const tous = ESP.filter((e) => (lieu ? e.lieu : e.fj) === k), dedans = tous.filter((e) => (lieu ? familleOuverte(e.fj) : lieuOuvert(e.lieu)));
+      const n = dedans.filter((e) => !estTrouvee(e)).length;
+      return { k: k, nom: (lieu ? LIEUX : FAMILLES)[k].nom, n: n, compte: !n ? 'Aucun animal pour l’instant' : n > 1 ? n + ' nouveaux animaux' : '1 nouvel animal',
+        distance: !lieu ? '' : pas(k) === 1 ? 'Tout près' : pas(k) >= PAS_LOIN ? 'Très loin' : '', sils: silhouettesPour(dedans.length ? dedans : tous, lieu) };
     });
+    // Moment impair : le passage d'un niveau, on dit lequel. Moment pair : à mi-chemin, on dit ce qui s'ouvre.
+    const titre = enAvance ? 'La suite' : o.moment % 2 ? 'Niveau ' + o.niveau : lieu ? 'Un lieu à ouvrir' : 'Une famille à ouvrir';
+    const consigne = !enAvance && o.moment % 2 === 0 ? (une ? (lieu ? 'C’est le dernier' : 'C’est la dernière') : 'Touchez la carte de votre choix')
+      : (une ? 'Voici ' : 'Choisissez ') + (lieu ? 'un lieu' : 'une famille') + ' à ouvrir';
     d.className = 'decouverte ouverture';
-    d.innerHTML = '<div class="ouv"><div class="ouv-tete"><h2>' + (enAvance ? 'La suite' : 'Niveau ' + o.niveau) + '</h2><p>' + (o.choix.length > 1 ? 'Choisissez ' : 'Voici ') + (continent ? 'un continent' : 'une famille') + ' à ouvrir</p></div>' +
-      '<div class="ouv-jeu' + (infos.length > 2 ? ' quatre' : infos.length === 1 ? ' seule' : '') + '">' + infos.map((x, i) => '<button class="ouv-carte" data-i="' + i + '" disabled aria-label="' + esc(x.nom + ', ' + x.compte) + '"><span class="ouv-tourne">' +
-        '<span class="ouv-dos"><span><em>?</em></span></span><span class="ouv-face">' + x.sils + '<b>' + esc(x.nom) + '</b><small>' + x.compte + '</small></span></span></button>').join('') + '</div>' +
+    d.innerHTML = '<div class="ouv"><div class="ouv-tete"><h2>' + titre + '</h2><p>' + consigne + '</p></div>' +
+      '<div class="ouv-jeu' + (infos.length > 2 ? ' quatre' : une ? ' seule' : '') + '">' + infos.map((x, i) => '<button class="ouv-carte" data-i="' + i + '" disabled aria-label="' + esc([x.nom, x.distance, x.compte].filter(Boolean).join(', ')) + '"><span class="ouv-tourne">' +
+        '<span class="ouv-dos"><span><em>?</em></span></span><span class="ouv-face' + (lieu ? ' lieu' : '') + '">' + x.sils + '<b>' + esc(x.nom) + '</b><small>' + x.compte + '</small>' + (x.distance ? '<em class="ouv-distance">' + x.distance + '</em>' : '') + '</span></span></button>').join('') + '</div>' +
       '<button class="btn btn-lien" id="btn-plus-tard">Plus tard</button></div>';
     d.hidden = false; d.scrollTop = 0;
     document.body.classList.add('en-ouverture');
@@ -1280,8 +1420,9 @@
 
     function montrerOuvert(x) {
       const reste = ouverturesAFaire();
-      d.innerHTML = '<div class="ouv ouv-fin"><p>' + (continent ? 'Nouveau continent' : 'Nouvelle famille') + '</p>' + x.sils + '<h2>' + esc(x.nom) + '</h2>' +
-        '<p>' + (x.n > 1 ? x.n + ' nouveaux animaux peuvent' : x.n ? '1 nouvel animal peut' : 'Ses animaux pourront') + ' arriver dans vos rencontres.</p>' +
+      d.innerHTML = '<div class="ouv ouv-fin"><p>' + (lieu ? 'Nouveau lieu' : 'Nouvelle famille') + '</p>' + x.sils + '<h2>' + esc(x.nom) + '</h2>' +
+        '<p>' + (!estCochee(lieu ? 'ou' : 'quoi', x.k) ? x.compte + '. Pour ' + (x.n > 1 ? 'les' : 'le') + ' rencontrer, cochez ' + (lieu ? 'ce lieu dans « Où »' : 'cette famille dans « Qui »') + '.'
+          : (x.n > 1 ? x.n + ' nouveaux animaux peuvent' : x.n ? '1 nouvel animal peut' : 'Ses animaux pourront') + ' arriver dans vos rencontres.') + '</p>' +
         '<div class="pile-btn">' + (reste ? '<button class="btn btn-plein" id="btn-ouverture-suite">Ouverture suivante (' + reste + ')</button><button class="btn btn-lien" id="btn-ouvert-ok">Plus tard</button>'
           : '<button class="btn btn-plein" id="btn-ouvert-ok">Continuer</button>') + '</div></div>';
       d.scrollTop = 0;
@@ -1348,8 +1489,8 @@
     const plein = S.vies.n >= VIES_MAX;
     lireChoixAccueil();
     const ouQuoi = '<div class="ou-quoi">' +
-      '<button class="oq" id="acc-ou"><span class="oq-t">Où</span><span class="oq-v">' + esc(libelleOu(S.ou)) + '</span><span class="oq-fl" aria-hidden="true">›</span></button>' +
-      '<button class="oq" id="acc-quoi"><span class="oq-t">Qui</span><span class="oq-v">' + esc(libelleQuoi(S.quoi)) + '</span><span class="oq-fl" aria-hidden="true">›</span></button></div>';
+      '<button class="oq" id="acc-ou"><span class="oq-t">Où</span><span class="oq-v">' + esc(libelleChoix('ou')) + '</span><span class="oq-fl" aria-hidden="true">›</span></button>' +
+      '<button class="oq" id="acc-quoi"><span class="oq-t">Qui</span><span class="oq-v">' + esc(libelleChoix('quoi')) + '</span><span class="oq-fl" aria-hidden="true">›</span></button></div>';
     const vide = choixVide();
     // Accueil épuré (22/12/2026, choix d'Aubin) : « Nouvelle rencontre » juste sous les vies, sans petite ligne dessous.
     const jouer = '<button class="btn btn-plein accueil-jouer" id="acc-jouer"' + (vide ? ' disabled' : '') + '>Nouvelle rencontre</button>' +
@@ -1366,89 +1507,68 @@
       '</div>';
     $('#acc-jouer').onclick = jouerDepuisAccueil;
     if ($('#btn-ouvrir')) $('#btn-ouvrir').onclick = () => ouvrirOuverture(afficherAccueil);
-    $('#acc-ou').onclick = ouvrirChoixOu;
-    $('#acc-quoi').onclick = ouvrirChoixQuoi;
+    $('#acc-ou').onclick = () => ouvrirMenu('ou');
+    $('#acc-quoi').onclick = () => ouvrirMenu('quoi');
     $('#acc-carnet').onclick = afficherCarnet;
     $('#acc-options').onclick = ouvrirOptions;
     $('#acc-vies').onclick = ouvrirVies;
     if (garderFeuille !== true) window.scrollTo({ top: 0 });
   }
 
-  // ================= Les menus « Où » et « Qui » (20/12/2026, choix d'Aubin) =================
-  // « Qui » s'appelait « Quoi » jusqu'au 22/12/2026 : le code et la sauvegarde gardent le mot « quoi ».
-  function libelleOu(ou) {
-    if (!ou || ou === 'tout') return 'Partout';
-    if (ou.startsWith('c:')) return ou.slice(2);
-    if (ou.startsWith('l:')) return nomLieu(ou.slice(2));
-    return 'Partout';
-  }
-  function libelleQuoi(quoi) {
-    if (!quoi || quoi === 'tout') return 'Tous les animaux';
-    if (quoi.startsWith('g:')) return (GROUPES[quoi.slice(2)] || {}).tous || quoi.slice(2);
-    if (quoi.startsWith('f:')) return (FAMILLES[quoi.slice(2)] || {}).nom || quoi.slice(2);
-    return 'Tous les animaux';
-  }
-  // Les continents présents dans le jeu, dans l'ordre de la table ; « Autres lieux » à la fin s'il y en a.
-  function continentsDuJeu() {
-    const lieux = tousLesLieux();
-    const res = CONTINENTS.map((c) => ({ nom: c.nom, lieux: c.lieux.filter((t) => lieux.includes(t)) })).filter((c) => c.lieux.length);
-    const autres = lieux.filter((t) => continentDe(t) === 'Autres lieux');
-    if (autres.length) res.push({ nom: 'Autres lieux', lieux: autres });
-    return res;
-  }
-  // liste : les animaux comptés sur la ligne. o (22/12/2026) : { ferme: avec un cadenas, vide: aucun animal ouvert avec l'autre choix, etoiles: 0 à 4 }
-  function ligneChoix(attr, val, actif, nom, aide, liste, o, ouvert, nbSous) {
-    const n = liste.length, nT = liste.filter(estTrouvee).length, complet = n && nT >= n, bloque = o.ferme || o.vide;
-    const compte = n ? nT + ' sur ' + n : '';
+  // ================= Les menus « Où » et « Qui » : des listes à cocher (23/12/2026, choix d'Aubin) =================
+  // Une ligne. liste : les animaux comptés. o : { ferme: avec un cadenas, vide: aucun animal ouvert avec l'autre choix, etoiles: 0 à 4, nbSous, deplie }
+  function ligneChoix(cle, nom, aide, liste, o) {
+    const n = liste.length, nT = liste.filter(estTrouvee).length;
+    const compte = n ? (nT >= n ? 'Complet · ' : '') + nT + ' sur ' + n : '';
     const etoiles = o.etoiles === undefined || o.ferme ? '' : '<span class="etoiles" role="img" aria-label="' + pluriel(o.etoiles, 'étoile') + ' sur 4">' + [1, 2, 3, 4].map((i) => ETOILE.replace('class="ico"', 'class="ico' + (i <= o.etoiles ? ' pleine' : '') + '"')).join('') + '</span>';
-    return '<div class="rang-choix' + (nbSous ? ' a-sous' : '') + '"><button class="' + (actif ? 'actif' : '') + (bloque ? ' vide' : '') + (o.ferme ? ' ferme' : '') + '" data-' + attr + '="' + esc(val) + '" aria-pressed="' + actif + '"' + (bloque ? ' disabled' : '') + '>' +
-      (o.ferme ? ico('cadenas') : '<span class="rond"></span>') + '<span class="lieu-nom">' + esc(nom) + (aide ? '<small class="aide">' + esc(aide) + '</small>' : '') + '</span>' +
-      '<small class="compte-choix">' + etoiles + (o.ferme ? 'Fermé' + (nT ? '<br>' + nT + ' au carnet' : '') : o.vide ? 'aucun ici' : (complet ? 'Complet · ' : '') + compte) + '</small></button>' +
-      (nbSous ? '<button class="deplier" aria-expanded="' + !!ouvert + '" aria-label="Voir le détail">' + (ouvert ? '▴' : '▾') + '</button>' : '') + '</div>';
+    return '<div class="rang-choix"><button role="checkbox" aria-checked="false" class="' + (o.ferme ? 'ferme' : o.vide ? 'vide' : '') + '" data-cle="' + esc(cle) + '"' + (o.ferme ? ' disabled' : '') + '>' +
+      (o.ferme ? ico('cadenas') : '<span class="coche" aria-hidden="true"></span>') + '<span class="lieu-nom">' + esc(nom) + (aide ? '<small class="aide">' + esc(aide) + '</small>' : '') + '</span>' +
+      '<small class="compte-choix">' + etoiles + (o.ferme ? 'Fermé' + (nT ? '<br>' + nT + ' au carnet' : '') : o.vide ? 'aucun ici' : compte) + '</small></button>' +
+      (o.nbSous > 1 ? '<button class="deplier" aria-expanded="' + !!o.deplie + '" aria-label="' + esc(nom) + ' : voir le détail">' + (o.deplie ? '▴' : '▾') + '</button>' : '') + '</div>';
   }
-  function ouvrirMenu(titre, aide, corps, brancher) {
-    const f = $('#feuille');
+  // m : 'ou' ou 'quoi'. Le menu reste ouvert pendant qu'on coche ; chaque toucher est enregistré.
+  function ouvrirMenu(m) {
+    const M = MENUS[m], autre = m === 'ou' ? 'quoi' : 'ou', titres = titresDuMenu(m), f = $('#feuille');
+    const ligne = (cle, nom, aide, lignes, plus) => {
+      const ici = ESP.filter((e) => lignes.includes(M.ligneDe(e)));
+      // « Où » compte les animaux du choix « Qui » ; « Qui » compte toute la famille, partout (22/12/2026), comme les étoiles.
+      return ligneChoix(cle, nom, aide, m === 'ou' ? ici.filter(correspondQuoi) : ici, Object.assign({
+        ferme: !lignes.some(M.ouvert), vide: !ici.some((e) => estOuverte(e) && estCochee(autre, MENUS[autre].ligneDe(e)))
+      }, plus));
+    };
+    const detail = (k) => ligne(k, M.nom(k), m === 'ou' ? '' : FAMILLES[k].aide, [k], m === 'ou' ? {} : { etoiles: S.etoiles[k] || 0 });
+    let corps = ligne('*', M.tout, '', titres.flatMap((t) => t.lignes), {});
+    for (const t of titres) {
+      const deplie = t.lignes.some((k) => S[m].choix.includes(k));
+      const nb = t.lignes.length, nbO = t.lignes.filter(M.ouvert).length;
+      const aideTitre = m !== 'ou' ? '' : nbO === nb ? (nb > 1 ? nb + ' lieux ouverts' : '') : nbO ? nbO + (nbO > 1 ? ' lieux ouverts' : ' lieu ouvert') + ' sur ' + nb : nb + (nb > 1 ? ' lieux' : ' lieu');
+      corps += ligne(t.cle, M.nom(t.cle), aideTitre, t.lignes, { nbSous: t.lignes.length, deplie: deplie });
+      if (t.lignes.length > 1) corps += '<div class="sous-choix"' + (deplie ? '' : ' hidden') + '>' + t.lignes.map(detail).join('') + '</div>';
+    }
+    const aide = m === 'ou'
+      ? (S.quoi.sauf && !S.quoi.choix.length ? '' : 'Les comptes suivent « Qui » : ' + libelleChoix('quoi') + '. ') + 'Le carnet garde tous les lieux.' + (lieuxFermes().length ? ' Les lieux fermés s’ouvrent en jouant.' : '')
+      : 'Les étoiles comptent toute la famille, dans le monde entier.' + (famillesFermees().length ? ' Les familles fermées s’ouvrent avec les niveaux.' : '');
     f.classList.add('feuille-menu');
-    f.innerHTML = '<div class="poignee"></div><h2>' + esc(titre) + '</h2><p class="sous">' + esc(aide) + '</p>' + corps +
+    f.innerHTML = '<div class="poignee"></div><h2>' + (m === 'ou' ? 'Où ?' : 'Qui ?') + '</h2><p class="menu-texte" role="status"></p>' +
+      '<p class="sous">Décochez ce que vous ne voulez pas. ' + esc(aide) + '</p><div class="menu-choix">' + corps + '</div>' +
       '<div class="pile-btn"><button class="btn btn-doux" id="btn-fermer-menu">Fermer</button></div>';
+    const maj = () => {                              // met à jour les cases sur place : la liste ne bouge pas
+      f.querySelector('.menu-texte').textContent = libelleChoix(m);
+      f.querySelectorAll('[data-cle]').forEach((b) => {
+        const cle = b.dataset.cle, t = titres.find((x) => x.cle === cle);
+        b.setAttribute('aria-checked', etatCase(m, cle === '*' ? lignesOuvertes(m) : t ? t.lignes : [cle]));
+      });
+    };
+    f.querySelectorAll('[data-cle]').forEach((b) => { b.onclick = () => { toucherCase(m, b.dataset.cle); maj(); }; });
     f.querySelectorAll('.deplier').forEach((b) => {
       b.onclick = () => { const s = b.parentNode.nextElementSibling, o = s.hidden; s.hidden = !o; b.setAttribute('aria-expanded', o); b.textContent = o ? '▴' : '▾'; };
     });
-    brancher(f);
-    $('#btn-fermer-menu').onclick = () => fermerFeuille('feuille');
-    $('#voile-feuille').onclick = () => fermerFeuille('feuille');
+    const fermer = () => { fermerFeuille('feuille'); afficherAccueil(); };
+    $('#btn-fermer-menu').onclick = fermer;
+    $('#voile-feuille').onclick = fermer;
+    maj();
+    f.scrollTop = 0;
     ouvrirFeuille('feuille');
-  }
-  function ouvrirChoixOu() {
-    const ligne = (val, nom, aide, dedans, nbSous) => ligneChoix('ou', val, S.ou === val, nom, aide, ESP.filter((e) => correspondOu(e, val) && correspondQuoi(e, S.quoi)),
-      { ferme: !lieuOuvert(val), vide: !ESP.some((e) => estOuverte(e) && correspondOu(e, val) && correspondQuoi(e, S.quoi)) }, dedans, nbSous);
-    let corps = '<div class="menu-choix">' + ligne('tout', 'Partout', '');
-    for (const c of continentsDuJeu()) {
-      const dedans = S.ou === 'c:' + c.nom || c.lieux.some((t) => S.ou === 'l:' + t), plusieurs = c.lieux.length > 1;
-      corps += ligne('c:' + c.nom, c.nom, c.lieux.map(nomLieu).join(', '), dedans, plusieurs ? c.lieux.length : 0);
-      if (plusieurs) corps += '<div class="sous-choix"' + (dedans ? '' : ' hidden') + '>' + c.lieux.map((t) => ligne('l:' + t, nomLieu(t), '')).join('') + '</div>';
-    }
-    corps += '</div>';
-    ouvrirMenu('Où ?', 'Les rencontres sont tirées ici' + (S.quoi !== 'tout' ? ' (' + libelleQuoi(S.quoi).toLowerCase() + ')' : '') + '. Le carnet garde tous les lieux.' + (continentsFermes().length ? ' Les continents fermés s’ouvrent avec les niveaux.' : ''), corps, (f) => {
-      f.querySelectorAll('[data-ou]').forEach((b) => { b.onclick = () => { S.ou = b.dataset.ou; sauver(); fermerFeuille('feuille'); afficherAccueil(); }; });
-    });
-  }
-  function ouvrirChoixQuoi() {
-    // Les comptes et les étoiles portent sur toute la famille, partout dans le monde (22/12/2026) ; « aucun ici » tient compte de « Où ».
-    const ligne = (val, nom, aide, dedans, nbSous) => ligneChoix('quoi', val, S.quoi === val, nom, aide, ESP.filter((e) => correspondQuoi(e, val)),
-      { ferme: !quoiOuvert(val), vide: !ESP.some((e) => estOuverte(e) && correspondOu(e, S.ou) && correspondQuoi(e, val)), etoiles: val.startsWith('f:') ? S.etoiles[val.slice(2)] || 0 : undefined }, dedans, nbSous);
-    let corps = '<div class="menu-choix">' + ligne('tout', 'Tous les animaux', '');
-    for (const g of Object.keys(GROUPES)) {
-      if (!ESP.some((e) => e.groupe === g)) continue;
-      const fams = Object.keys(FAMILLES).filter((k) => FAMILLES[k].groupe === g && ESP.some((e) => e.fj === k));
-      const dedans = S.quoi === 'g:' + g || fams.some((k) => S.quoi === 'f:' + k), plusieurs = fams.length > 1;
-      corps += ligne('g:' + g, GROUPES[g].tous, '', dedans, plusieurs ? fams.length : 0);
-      if (plusieurs) corps += '<div class="sous-choix"' + (dedans ? '' : ' hidden') + '>' + fams.map((k) => ligne('f:' + k, FAMILLES[k].nom, FAMILLES[k].aide)).join('') + '</div>';
-    }
-    corps += '</div>';
-    ouvrirMenu('Qui ?', 'Un grand groupe ou une famille. Les étoiles comptent toute la famille, dans le monde entier.' + (famillesFermees().length ? ' Les familles fermées s’ouvrent avec les niveaux.' : ''), corps, (f) => {
-      f.querySelectorAll('[data-quoi]').forEach((b) => { b.onclick = () => { S.quoi = b.dataset.quoi; sauver(); fermerFeuille('feuille'); afficherAccueil(); }; });
-    });
   }
 
   // ================= Écran : le carnet =================
@@ -1612,7 +1732,8 @@
       $('#btn-effacer').onclick = () => {
         if (!arme) { arme = true; return dessiner(); }
         S.carnet = {}; S.points = 0; S.partie = null; S.attente = {}; S.compteur = 0; S.nouveau = null; S.dernier = null; S.sansRare = 0;
-        S.ouverts = null; S.etoiles = {}; lireProgression();
+        S.ouverts = null; S.etoiles = {}; lireProgression();             // carnet et compteur déjà vides : le vrai départ, pas la reprise d'un ancien joueur
+        S.lieux = []; S.ou = { sauf: true, choix: [] }; S.quoi = { sauf: true, choix: [] };
         S.aide = true;                                                // l'explication du premier lancement ne revient pas
         S.vies = { n: VIES_MAX, depuis: Date.now() };
         sauver(); majEntete(); fermerFeuille('options'); afficherAccueil();
@@ -1669,6 +1790,6 @@
 
   // Accès pour les essais (console du navigateur) : Bestio.etat()
   window.Bestio = { etat: () => JSON.parse(JSON.stringify(S)), especes: () => ESP, reglages: { VIES_MAX, RECHARGE_MIN, PRIX_VIE },
-    progression: { tirer, estOuverte, niveau: niveauJoueur, animauxPour, aFaire: ouverturesAFaire, enCours: ouvertureEnCours, restantes: ouverturesRestantes, ceQuOuvre, continentDe } };
+    progression: { tirer, estOuverte, niveau: niveauJoueur, animauxPour, aFaire: ouverturesAFaire, enCours: ouvertureEnCours, restantes: ouverturesRestantes, ceQuOuvre, continentDe, moments: momentsPour } };
   demarrer();
 })();

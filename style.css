@@ -438,22 +438,27 @@ body.en-decouverte .entete { position: fixed; top: 0; left: 50%; transform: tran
 .oq { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; text-align: left; background: var(--surface); border: 1.5px solid var(--trait); border-radius: 14px; padding: 10px 14px; color: var(--encre); font: inherit; cursor: pointer; }
 .oq:hover { border-color: var(--vert); }
 .oq-t { flex: none; width: 3.2em; font-size: 13px; font-weight: 600; color: var(--encre-douce); }
-.oq-v { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oq-v { flex: 1; min-width: 0; font-weight: 700; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }   /* deux lignes au plus (23/12/2026) */
 .oq-fl { flex: none; font-size: 22px; line-height: 1; color: var(--vert); }
 
 .menu-choix { display: grid; gap: 6px; margin-bottom: 14px; }
 .rang-choix { display: flex; gap: 6px; }
 .rang-choix > button:first-child { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 48px; text-align: left; border: 1.5px solid var(--trait); background: none; border-radius: 12px; padding: 9px 12px; font: inherit; font-weight: 600; color: var(--encre); cursor: pointer; }
 .rang-choix > button:first-child:hover { border-color: var(--vert); }
-.rang-choix .rond { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--trait); }
-.rang-choix .actif { border-color: var(--vert) !important; background: var(--vert-clair) !important; }
-.rang-choix .actif .rond { border: 6px solid var(--vert); }
+/* cases à cocher (23/12/2026) : cochée, vide, ou un trait si une partie seulement est cochée */
+.rang-choix .coche { flex: none; width: 21px; height: 21px; border-radius: 6px; border: 1.5px solid var(--encre-douce); display: grid; place-items: center; }
+.rang-choix > button[aria-checked="true"], .rang-choix > button[aria-checked="mixed"] { border-color: var(--vert); }
+.rang-choix > button[aria-checked="true"] { background: var(--vert-clair); }
+.rang-choix > :is([aria-checked="true"], [aria-checked="mixed"]) .coche { background: var(--vert); border-color: var(--vert); }
+.rang-choix > [aria-checked="true"] .coche::after { content: ""; width: 10px; height: 5px; border-left: 2px solid var(--sur-vert); border-bottom: 2px solid var(--sur-vert); transform: rotate(-45deg) translate(1px, -1px); }
+.rang-choix > [aria-checked="mixed"] .coche::after { content: ""; width: 10px; height: 2px; background: var(--sur-vert); }
+.menu-texte { position: sticky; top: 6px; box-shadow: 0 -8px 0 8px var(--surface); z-index: 2; margin: 8px 0 10px; padding: 11px 14px; border: 2px solid var(--vert); border-radius: 14px; background: var(--vert-clair); font-weight: 700; }
 .rang-choix .lieu-nom { flex: 1; display: grid; }
 .rang-choix .aide { font-weight: 400; font-size: 12px; color: var(--encre-douce); white-space: normal; }
 .rang-choix > button:first-child, .rang-choix .lieu-nom { min-width: 0; }
 .menu-choix { overflow-wrap: anywhere; }
 .rang-choix small { font-weight: 500; font-size: 12px; color: var(--encre-douce); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.rang-choix .vide { opacity: .45; cursor: default; }
+.rang-choix .vide .lieu-nom, .rang-choix .vide .compte-choix { opacity: .55; }
 .deplier { flex: none; width: 48px; border: 1.5px solid var(--trait); background: none; border-radius: 12px; font-size: 16px; color: var(--vert); cursor: pointer; }
 .sous-choix { display: grid; gap: 6px; padding-left: 22px; }
 .sous-choix[hidden] { display: none; }
@@ -499,10 +504,12 @@ body.en-ouverture { overflow: hidden; }
 .ouv-sils img { width: 54px; height: 46px; object-fit: contain; filter: brightness(0) opacity(.75); }
 [data-theme="fonce"] .ouv-sils img { filter: brightness(0) invert(1) opacity(.8); }
 .quatre .ouv-sils img { width: 40px; height: 34px; }
+.ouv-face.lieu { padding-top: 34px; }   /* la place de l'étiquette « Tout près » / « Très loin » (23/12/2026) */
+.ouv-distance { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; background: var(--dore-fond); color: var(--encre); font-size: 12px; font-weight: 700; font-style: normal; white-space: nowrap; }
 .ouv-fin .ouv-sils { gap: 14px; margin: 6px 0; }
 .ouv-fin .ouv-sils img { width: 86px; height: 74px; }
 .ouv-fin .pile-btn { width: 100%; max-width: 300px; margin: 12px auto 0; }
-.rang-choix > .ferme { border-style: dashed !important; opacity: .65; }
+.rang-choix > .ferme { border-style: dashed !important; opacity: .65; cursor: default !important; }
 .rang-choix .ferme .ico { width: 20px; height: 20px; }
 .compte-choix { flex: none; text-align: right; }
 .etoiles { display: flex; justify-content: flex-end; gap: 1px; margin-bottom: 2px; }
