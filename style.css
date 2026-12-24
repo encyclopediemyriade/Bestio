@@ -548,3 +548,23 @@ body.en-ouverture { overflow: hidden; }
 .pastilles i.epique { background: var(--epique); border-color: transparent; }
 .pastilles i.legendaire { background: var(--legendaire); border-color: transparent; }
 .carnet-vide { text-align: center; padding: 36px 10px; color: var(--encre-douce); }
+
+/* ===== Les petites apparitions (24/12/2026) : posées par-dessus, elles ne poussent rien ===== */
+#ecran { position: relative; }
+/* le cadre : la partie visible de la colonne du jeu, sans les encoches ; il coupe ce qui dépasse (jamais de barre de défilement) */
+.tete-cadre { position: fixed; z-index: 6; overflow: hidden; pointer-events: none; top: env(safe-area-inset-top); bottom: env(safe-area-inset-bottom); left: max(env(safe-area-inset-left), calc(50% - 240px)); right: max(env(safe-area-inset-right), calc(50% - 240px)); }
+.tete-coin { position: absolute; z-index: 2; width: var(--cote); height: 0; transform-origin: 50% 0; pointer-events: none; }
+.tete-cadre .tete-pattes { margin-top: calc(var(--cote) * -.134); }
+.tete-boite { left: 0; top: 0; position: absolute; z-index: 1; width: var(--cote); height: calc(var(--cote) * .857); margin-top: calc(var(--cote) * -.857 + 1px); overflow: hidden; pointer-events: none; }
+.tete-boite svg { position: absolute; left: 0; bottom: 0; width: 100%; height: calc(var(--cote) * .84); overflow: visible; transform: translateY(102%); }
+.tete-boite svg * { pointer-events: visiblePainted; }   /* seule la tête se touche, pas le vide autour */
+.tete-pattes { left: 0; top: 0; position: absolute; z-index: 2; width: var(--cote); height: calc(var(--cote) * .18); margin-top: calc(var(--cote) * -.08); pointer-events: none; }
+.tete-pattes i { position: absolute; width: 18%; height: 90%; border-radius: 9px 9px 10px 10px; background: var(--p); box-shadow: 0 2px 3px rgba(0, 0, 0, .2); }
+.tete-pattes i:first-child { left: 12.5%; }
+.tete-pattes i:last-child { right: 12.5%; }
+.tete-boite .yx, .tete-boite .re, .accueil-o .yeux { transform-box: fill-box; transform-origin: center; }
+.tete-boite .og { transform-box: fill-box; transform-origin: 85% 95%; }
+.accueil-nom { position: relative; }
+.accueil-o.dort { animation: none; }
+.accueil-o.dort .yeux { transform: scaleY(.14); }
+.logo-z { position: absolute; line-height: 1; color: var(--encre-douce); opacity: 0; letter-spacing: 0; pointer-events: none; }

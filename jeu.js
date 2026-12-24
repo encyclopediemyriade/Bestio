@@ -24,7 +24,7 @@
   // Tirage selon la rareté (29/11/2026) : une rare sort rarement. Poids d'une espèce dans le tirage :
   const POIDS_TIRAGE = { commun: 1, rare: 0.45, epique: 0.2, legendaire: 0.07 };
   const GARANTIE_RARE = 8;                            // au plus 8 mystères de suite sans Rare (ou mieux) : le 8e en sera une
-  const VERSION = '0.11.1 · 24/12/2026';                 // affichée dans les options ; 5 touchers rapides = vies illimitées (code de triche pour les essais)
+  const VERSION = '0.12.1 · 24/12/2026';                 // affichée dans les options ; 5 touchers rapides = vies illimitées (code de triche pour les essais)
                                                       // à changer avec : python Outils\changer_version.py 0.4
   // La progression (22/12/2026, choix d'Aubin) : le niveau vient du nombre d'animaux trouvés.
   // Lieu par lieu (23/12/2026, choix d'Aubin) : un lieu s'ouvre à mi-chemin du niveau, une famille au passage au niveau suivant.
@@ -49,6 +49,10 @@
   // C'est le formulaire de Myriade (Tally), ouvert sur « Votre remarque sur le jeu » et avec la mention « Bestio ».
   const LIEN_AVIS = 'https://tally.so/embed/db0Rzo?hideTitle=1&endroit=jeu&version=Bestio';
                                                       // jamais d'adresse mail ici : ce fichier est public
+  // Les petites apparitions (24/12/2026, choix d'Aubin) : une tête dépasse de temps en temps. Tout se coupe dans les options.
+  const CHANCE_TETE = 1 / 6;                          // le coucou (à chaque arrivée sur l'accueil) et le curieux (une fois par rencontre)
+  const CHANCE_REACTION = 1 / 3;                      // la joie ou la déception, à la fin d'une rencontre
+  const SOMMEIL_MS = 20000;                           // sans rien toucher sur l'accueil, le logo s'endort
   const TERRITOIRE = 'des Alpes';                    // le lot 1 ; le mystère du jour par territoire viendra à l'étape 4
   const GROUPES = {
     Mammiferes: { nom: 'Mammifère', depart: 'Un mammifère', les: 'Les mammifères', tous: 'Tous les mammifères', couleur: '#A4532E' },
@@ -107,7 +111,7 @@
   function ico(nom, cls) { return '<svg class="ico ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICONES[nom] || ICONES.fait) + '</svg>'; }
 
   // ================= Sauvegarde (clés propres à Bestio) =================
-  const CLES = { carnet: 'bestio-carnet', points: 'bestio-points', theme: 'bestio-theme', partie: 'bestio-partie', attente: 'bestio-attente', compteur: 'bestio-compteur', nouveau: 'bestio-nouveau', dernier: 'bestio-dernier', vies: 'bestio-vies', illimite: 'bestio-illimite', sansRare: 'bestio-sans-rare', lieux: 'bestio-lieux', ou: 'bestio-ou', quoi: 'bestio-quoi', ouverts: 'bestio-ouverts', etoiles: 'bestio-etoiles', aide: 'bestio-aide', filtre: 'bestio-filtre-carnet' };
+  const CLES = { carnet: 'bestio-carnet', points: 'bestio-points', theme: 'bestio-theme', partie: 'bestio-partie', attente: 'bestio-attente', compteur: 'bestio-compteur', nouveau: 'bestio-nouveau', dernier: 'bestio-dernier', vies: 'bestio-vies', illimite: 'bestio-illimite', sansRare: 'bestio-sans-rare', lieux: 'bestio-lieux', ou: 'bestio-ou', quoi: 'bestio-quoi', ouverts: 'bestio-ouverts', etoiles: 'bestio-etoiles', aide: 'bestio-aide', filtre: 'bestio-filtre-carnet', apparitions: 'bestio-apparitions' };
   function lire(cle, defaut) { try { const v = localStorage.getItem(cle); return v === null ? defaut : JSON.parse(v); } catch (e) { return defaut; } }
   function ecrire(cle, val) { try { localStorage.setItem(cle, JSON.stringify(val)); } catch (e) { /* stockage indisponible : on joue sans sauvegarde */ } }
 
@@ -129,6 +133,7 @@
     ouverts: lire(CLES.ouverts, null),    // { familles, lieux (dans l'ordre d'ouverture), faites: nombre de moments déjà utilisés, propose: ce qui est proposé en ce moment }
     etoiles: lire(CLES.etoiles, {}),      // famille du joueur -> meilleur nombre d'étoiles atteint
     aide: lire(CLES.aide, false),         // l'explication du premier lancement a été vue (ou n'a plus lieu d'être)
+    apparitions: lire(CLES.apparitions, true) !== false,   // les petites apparitions (24/12/2026) : oui au départ
     filtre: lire(CLES.filtre, null)      // filtres du carnet (23/12/2026) : { etat: 'vus' | 'manque' | 'tous', groupe, famille, rarete }
   };
   if (!Array.isArray(S.lieux)) S.lieux = [];
@@ -768,6 +773,8 @@
     // commence : faux tant que l'annonce (lieu et groupe, en pleine page) est à l'écran
     // quoi : la seule famille cochée par le joueur, si l'espèce tirée en fait partie (l'annonce la dit, « Choisir » y reste)
     const quoi = familleSeule() === e.fj ? 'f:' + e.fj : null;
+    curieuxVenu = false;
+    rangCurieux = auSort(CHANCE_TETE) ? 2 + Math.floor(Math.random() * 2) : 0;   // au 2e ou au 3e indice
     S.partie = { id: e.id, lus: 1, vue: 0, nette: false, numero: S.compteur, mode: null, choix: null, commence: false, quoi: quoi };
     sauver();
     afficherMystere();
@@ -917,10 +924,12 @@
     window.scrollTo({ top: 0 });
     // une réponse commencée avant un rechargement reprend là où elle était
     if (p.mode) ouvrirReponse();
+    else if (rangCurieux && !curieuxVenu && p.lus >= rangCurieux && p.vue === p.lus - 1 && s.indice !== 'photo') prevoirTete('curieux');
   }
 
   // ================= Répondre (feuille du bas) =================
   function ouvrirFeuille(id) {
+    rangerTete();
     $('#voile-' + id).hidden = false;
     const f = $('#' + id); f.setAttribute('aria-hidden', 'false');
     requestAnimationFrame(() => { if (!$('#voile-' + id).hidden) f.classList.add('ouverte'); });   // sauf si elle a déjà été refermée
@@ -1066,6 +1075,7 @@
     $('#btn-fin-accueil').onclick = versAccueil;
     window.scrollTo({ top: 0 });
     flecheSuite();
+    if (!curieuxVenu && auSort(CHANCE_REACTION)) prevoirTete('deception');
   }
 
   // ================= La carte d'espèce =================
@@ -1099,6 +1109,7 @@
 
   // ================= Moment de découverte =================
   function lancerDecouverte(e, apres) {
+    rangerTete();
     const d = $('#decouverte'), rar = RARETES[e.rarete];
     const mobile = window.innerWidth < 600;
     d.className = 'decouverte';
@@ -1337,8 +1348,11 @@
     $('#btn-fin-accueil').onclick = versAccueil;
     $('#btn-voir-fiche').onclick = () => afficherFiche(e, () => afficherTrouve(r));
     window.scrollTo({ top: 0 });
+    // La joie : pas au retour de la fiche complète, ni quand un choix de lieu ou de famille va s'ouvrir juste après.
+    const joie = !r.niveauVu && !curieuxVenu && momentsPour(nbTrouves()) === momentsPour(r.trouvesAvant) && auSort(CHANCE_REACTION);
     avancerNiveau(r);
     flecheSuite();
+    if (joie) prevoirTete('joie');
   }
 
   // ================= Le niveau à l'écran et le moment d'ouverture (22/12/2026) =================
@@ -1400,6 +1414,7 @@
   // Elles arrivent, frémissent, se retournent une à une ; on touche celle qu'on garde. Toucher ailleurs passe l'animation.
   // apres : ce qu'on redessine à la fin. enAvance : tout l'ouvert est trouvé, on ouvre sans attendre le niveau.
   function ouvrirOuverture(apres, enAvance) {
+    rangerTete();
     const d = $('#decouverte'), o = ouvertureEnCours();
     let vivant = true, vite = window.matchMedia('(prefers-reduced-motion: reduce)').matches, pris = false;
     const fermer = () => { vivant = false; document.body.classList.remove('en-ouverture'); d.hidden = true; d.innerHTML = ''; d.className = 'decouverte'; d.onclick = null; apres(); };
@@ -1552,7 +1567,13 @@
     $('#acc-carnet').onclick = afficherCarnet;
     $('#acc-options').onclick = ouvrirOptions;
     $('#acc-vies').onclick = ouvrirVies;
-    if (garderFeuille !== true) window.scrollTo({ top: 0 });
+    if (garderFeuille !== true) {
+      window.scrollTo({ top: 0 });
+      dernierToucher = Date.now(); dort = false;
+      if (auSort(CHANCE_TETE)) prevoirTete('coucou');
+    }
+    if (dort) endormir(true);                       // redessiné par l'horloge pendant le sommeil : il dort toujours
+    else armerSommeil();
   }
 
   // ================= Les menus « Où » et « Qui » : des listes à cocher (23/12/2026, choix d'Aubin) =================
@@ -1806,6 +1827,7 @@
       const blocLieux = '';
       f.innerHTML = '<div class="poignee"></div><h2>Options</h2><p class="sous">Réglages enregistrés sur cet appareil.</p>' +
         '<div class="option"><div class="option-nom">Thème</div><div class="segment"><button data-theme="clair" class="' + (S.theme !== 'fonce' ? 'actif' : '') + '">Clair</button><button data-theme="fonce" class="' + (S.theme === 'fonce' ? 'actif' : '') + '">Foncé</button></div></div>' + blocLieux +
+        '<div class="option"><div class="option-nom">Petites apparitions</div><div class="segment"><button data-apparitions="oui" class="' + (S.apparitions ? 'actif' : '') + '">Oui</button><button data-apparitions="non" class="' + (S.apparitions ? '' : 'actif') + '">Non</button></div></div>' +
         '<div class="option option-liens"><button class="oq" id="opt-partager"><span class="oq-v">Partager Bestio</span>' + ico('partager') + '</button>' +
         (LIEN_AVIS ? '<a class="oq" id="opt-avis" href="' + esc(LIEN_AVIS) + '" target="_blank" rel="noopener"><span class="oq-v">Donner mon avis</span><span class="oq-fl" aria-hidden="true">›</span></a>' : '') + '</div>' +
         '<div class="option"><div class="option-nom">Ma partie</div><p class="petit-texte" style="margin:0 0 8px">' + Object.values(S.carnet).filter((c) => c.etat === 'trouve').length + ' carte(s) · ' + S.points + ' points · ' + S.compteur + ' rencontre(s) jouée(s)</p>' +
@@ -1814,7 +1836,8 @@
         (EN_LIGNE ? '<p class="petit-texte"><a href="credits.html">Crédits des photos et des silhouettes</a></p>' : '') +
         '<p class="petit-texte version" id="version">Bestio · version ' + VERSION + (S.illimite ? ' · vies illimitées' : '') + '</p>' +
         '<div class="pile-btn"><button class="btn btn-doux" id="btn-fermer-options">Fermer</button></div>';
-      f.querySelectorAll('.segment button').forEach((b) => { b.onclick = () => { S.theme = b.dataset.theme; appliquerTheme(); sauver(); dessiner(); }; });
+      f.querySelectorAll('.segment [data-theme]').forEach((b) => { b.onclick = () => { S.theme = b.dataset.theme; appliquerTheme(); sauver(); dessiner(); }; });
+      f.querySelectorAll('.segment [data-apparitions]').forEach((b) => { b.onclick = () => { S.apparitions = b.dataset.apparitions === 'oui'; sauver(); rangerTete(); armerSommeil(); dessiner(); }; });
       $('#opt-partager').onclick = () => partager('Bestio : devinez l’animal en quelques indices.');
       $('#btn-effacer').onclick = () => {
         if (!arme) { arme = true; return dessiner(); }
@@ -1847,6 +1870,214 @@
     ouvrirFeuille('options');
   }
 
+  // ================= Les petites apparitions (24/12/2026, choix d'Aubin) =================
+  // Maquette validée : Données/Maquettes/petites_apparitions_v2.html (mêmes dessins, mêmes mouvements).
+  // Rien ne bloque : la tête est posée par-dessus, elle ne pousse rien ; la toucher la fait se cacher ; changer d'écran l'enlève.
+  const oeil=(x,y,r,c="#17201B")=>`<g class="yx"><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><circle class="re" cx="${x+r*.3}" cy="${y-r*.35}" r="${r*.32}" fill="#fff"/></g>`;
+  const miroir=s=>`<g transform="matrix(-1 0 0 1 120 0)">${s}</g>`,paire=s=>`<g class="og">${s}</g>`+miroir(`<g class="og">${s}</g>`);
+  const TETES={
+  mystere:["#1F6B45",paire('<circle cx="33" cy="22" r="12" fill="#1F6B45"/>')+'<circle cx="60" cy="62" r="45" fill="#1F6B45"/><ellipse cx="60" cy="65" rx="30" ry="27" fill="#F6F7F3"/><g class="yx"><path d="M36 64Q46 52 56 64Q46 73 36 64ZM64 64Q74 52 84 64Q74 73 64 64Z" fill="#D6A028"/></g>'],
+  renard:["#5b3322",paire('<path d="M14 58Q12 22 21 7Q24 3 28 7L56 34Z" fill="#D8702F"/><path d="M22 44Q20 26 24 17L42 35Z" fill="#5b3322"/>')+'<path d="M12 60Q16 26 60 26Q104 26 108 60Q104 84 60 100Q16 84 12 60Z" fill="#D8702F"/><path d="M12 61Q34 58 47 72Q55 80 60 80Q65 80 73 72Q86 58 108 61Q102 86 60 100Q18 86 12 61Z" fill="#FFF6EA"/><ellipse cx="60" cy="80" rx="7" ry="5" fill="#2b201b"/>'+oeil(40,57,6)+oeil(80,57,6)],
+  chouette:["#D6A028",'<path d="M12 100V54Q12 18 60 18Q108 18 108 54V100Z" fill="#8a6748"/>'+paire('<path d="M16 40Q12 20 18 6Q32 12 48 24Z" fill="#8a6748"/>')+'<path d="M60 26Q38 22 22 38Q14 70 38 80Q54 80 60 68Q66 80 82 80Q106 70 98 38Q82 22 60 26Z" fill="#F3E3C8"/>'+oeil(40,54,12)+oeil(80,54,12)+'<path d="M54 64H66L60 78Z" fill="#D6A028"/>'],
+  lapin:["#cdb79f",paire('<ellipse cx="38" cy="26" rx="11" ry="27" transform="rotate(-9 38 26)" fill="#B79C80"/><ellipse cx="38" cy="29" rx="5" ry="19" transform="rotate(-9 38 29)" fill="#EBC3B5"/>')+'<ellipse cx="60" cy="74" rx="42" ry="32" fill="#B79C80"/><ellipse cx="60" cy="86" rx="20" ry="14" fill="#F4EADF"/>'+oeil(36,68,6.5)+oeil(84,68,6.5)+'<path d="M54 77H66L60 84Z" fill="#c97d74"/><path d="M60 84V90" stroke="#7d6552" stroke-width="2"/>'],
+  herisson:["#8a6a50",'<path d="M4 100L10 84L2 76L13 66L8 54L21 50L20 37L33 37L36 23L48 28L60 15L72 28L84 23L87 37L100 37L99 50L112 54L107 66L118 76L110 84L116 100Z" fill="#6b4f3b"/>'+paire('<circle cx="28" cy="56" r="9" fill="#C79C77"/>')+'<path d="M20 100Q18 50 60 46Q102 50 100 100Z" fill="#EBCFAE"/>'+oeil(42,72,6)+oeil(78,72,6)+'<ellipse cx="60" cy="86" rx="8" ry="6.5" fill="#2b201b"/>'],
+  grenouille:["#5d9e45",'<circle cx="32" cy="38" r="19" fill="#6FB352"/><circle cx="88" cy="38" r="19" fill="#6FB352"/><ellipse cx="60" cy="76" rx="54" ry="38" fill="#6FB352"/><ellipse cx="60" cy="96" rx="40" ry="18" fill="#D6E8B8"/><circle cx="32" cy="37" r="13" fill="#FBF3DC"/><circle cx="88" cy="37" r="13" fill="#FBF3DC"/>'+oeil(32,38,8)+oeil(88,38,8)+'<path d="M28 74Q60 92 92 74" fill="none" stroke="#33592a" stroke-width="3" stroke-linecap="round"/>']};
+  const ANIMAUX_TETE = Object.keys(TETES).filter((k) => k !== 'mystere');
+  // haut : part de la tête qui reste cachée (%) ; attente : avant de sortir ; duree : temps passé dehors (ms).
+  // Pendant une rencontre et quand on rate : la tête du logo (« mystere »), sinon on croirait à un indice.
+  // endroits : la tête ne sort pas toujours au même endroit (24/12/2026, demandé par Aubin). cote : largeur de la tête (px).
+  //   sur 'ancre' : derrière le bord du haut de l'ancre, à `droite` ou `gauche` px de son coin ; 'devant' : devant le bas de la carte (x : % de sa largeur) ;
+  //   'gauche', 'droite', 'bas' : bords de l'écran visible (x : % de la longueur du bord) ; 'haut' : en haut, tête en bas, entre le logo et les vies.
+  const MOMENTS_TETE = {
+    coucou: { ancre: '#acc-jouer', haut: 12, attente: 1200, duree: 2900, endroits: {
+      'bouton-droite': { sur: 'ancre', cote: 72, droite: 3 }, 'bouton-gauche': { sur: 'ancre', cote: 72, gauche: 3 },
+      gauche: { sur: 'gauche', cote: 104, x: 62 }, droite: { sur: 'droite', cote: 104, x: 68 }, haut: { sur: 'haut', cote: 84 }, bas: { sur: 'bas', cote: 112, x: 12 } } },
+    curieux: { ancre: '#ecran .carte-indice', logo: true, haut: 24, attente: 1500, duree: 2700, endroits: {
+      carte: { sur: 'ancre', cote: 80, droite: 22 }, 'devant-milieu': { sur: 'devant', cote: 112, x: 32 }, 'devant-gauche': { sur: 'devant', cote: 112, x: 4 },
+      gauche: { sur: 'gauche', cote: 104, x: 47 }, droite: { sur: 'droite', cote: 104, x: 42 }, haut: { sur: 'haut', cote: 84 } } },
+    joie: { ancre: '#ecran .carte-espece', haut: 4, attente: 900, duree: 2600, endroits: {
+      carte: { sur: 'ancre', cote: 72, droite: 14 }, bas: { sur: 'bas', cote: 112, x: 4 },
+      gauche: { sur: 'gauche', cote: 104, x: 38 }, droite: { sur: 'droite', cote: 104, x: 55 }, haut: { sur: 'haut', cote: 84 } } },
+    deception: { ancre: '#ecran .photo-fin', logo: true, haut: 30, attente: 900, duree: 2900, endroits: {
+      'photo-droite': { sur: 'ancre', cote: 80, droite: 12 }, 'photo-gauche': { sur: 'ancre', cote: 80, gauche: 12 },
+      droite: { sur: 'droite', cote: 104, x: 40 }, bas: { sur: 'bas', cote: 112, x: 4 } } }
+  };
+  // La tête ne couvre jamais ces boutons : le toucher tomberait sur elle.
+  const BOUTONS_LIBRES = '#acc-jouer, #btn-ouvrir, #btn-sais, #btn-suivant, #btn-suite, .choix button, #btn-accueil, #btn-vies, .fleche-suite:not(.cachee) button';
+  const DEVANT_MS = 2300;                             // devant le texte : 2,7 s au plus, montée et descente comprises
+  let tete = null;                                    // l'apparition prévue ou en cours : { moment, ancre, force, minuteurs, noeuds, puis lieu, coin, partir }
+  let dernierAnimal = '';                             // jamais deux fois de suite le même
+  let derniersEndroits = lire('bestio-endroits', {}) || {};   // moment -> endroit de la dernière fois : jamais deux fois de suite le même
+  let rangCurieux = 0;                                // indice où le curieux viendra dans cette rencontre (0 : il ne vient pas)
+  let curieuxVenu = false;                            // une seule apparition par rencontre
+  function auSort(chance) { return Math.random() < chance; }
+  function apparitionsPermises() { return S.apparitions && !window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  function pageOccupee() { return !$('#decouverte').hidden || !$('#fenetre').hidden || ['feuille', 'options', 'vies'].some((x) => !$('#voile-' + x).hidden); }
+
+  function rangerTete() {
+    if (!tete) return;
+    tete.minuteurs.forEach(clearTimeout);
+    tete.noeuds.forEach((n) => n.remove());
+    tete = null;
+  }
+  function prevoirTete(moment, attente, endroit) {
+    rangerTete();
+    const ancre = document.querySelector(MOMENTS_TETE[moment].ancre);
+    if (!ancre || !apparitionsPermises()) return false;
+    const t = tete = { moment: moment, ancre: ancre, force: endroit, minuteurs: [], noeuds: [] };
+    t.minuteurs.push(setTimeout(() => { if (!ancre.isConnected || pageOccupee()) rangerTete(); else sortirTete(t); }, attente === undefined ? MOMENTS_TETE[moment].attente : attente));
+    return true;
+  }
+  // La place prise par la tête à cet endroit, dans la partie visible de l'écran. f : le cadre (la colonne du jeu, sans les encoches).
+  function zoneTete(ancre, l, f) {
+    const c = l.cote, h = c * 0.857, a = ancre.getBoundingClientRect();
+    const zone = (x, y, larg, haut) => ({ left: x, top: y, right: x + larg, bottom: y + haut });
+    if (l.sur === 'ancre') return zone(l.gauche === undefined ? a.right - l.droite - c : a.left + l.gauche, a.top - h, c, h);
+    if (l.sur === 'devant') return zone(a.left + a.width * l.x / 100, a.bottom - h, c, h * 1.12);
+    if (l.sur === 'gauche') return zone(f.left, f.top + f.height * l.x / 100 - c / 2, h, c);
+    if (l.sur === 'droite') return zone(f.right - h, f.top + f.height * l.x / 100 - c / 2, h, c);
+    if (l.sur === 'bas') return zone(f.left + f.width * l.x / 100, f.bottom - h, c, h);
+    const logo = $('#btn-accueil').getBoundingClientRect(), vies = $('#btn-vies').getBoundingClientRect();
+    return zone((logo.right + vies.left - c) / 2, f.top, c, h);
+  }
+  function gene(z) {                                  // couvre-t-elle un bouton important ?
+    return [...document.querySelectorAll(BOUTONS_LIBRES)].some((b) => {
+      const r = b.getBoundingClientRect();
+      return r.width > 0 && z.left < r.right && z.right > r.left && z.top < r.bottom + 4 && z.bottom > r.top + 1;
+    });
+  }
+  function choisirEndroit(t, f) {
+    const tous = MOMENTS_TETE[t.moment].endroits, dernier = derniersEndroits[t.moment];
+    const noms = t.force ? [t.force] : melanger(Object.keys(tous).filter((n) => n !== dernier));
+    return noms.find((n) => { const z = zoneTete(t.ancre, tous[n], f); return z.top >= f.top - 1 && z.bottom <= f.bottom + 1 && !gene(z); });
+  }
+  function placerTete() {
+    if (!tete || !tete.coin) return;
+    const t = tete, l = t.lieu, c = l.cote, st = t.coin.style, z = zoneTete(t.ancre, l, t.cadre.getBoundingClientRect());
+    if (l.sur === 'ancre' || l.sur === 'devant') {    // posée dans la page : elle suit le défilement
+      const e = $('#ecran').getBoundingClientRect();
+      st.left = (z.left - e.left) + 'px';
+      st.top = (t.ancre.getBoundingClientRect()[l.sur === 'devant' ? 'bottom' : 'top'] - e.top) + 'px';
+    } else {                                          // posée sur un bord de l'écran
+      const f = t.cadre.getBoundingClientRect(), cote = l.sur === 'gauche' || l.sur === 'droite';
+      st.left = (cote ? (l.sur === 'gauche' ? 0 : f.width) - c / 2 : z.left - f.left) + 'px';
+      st.top = (cote ? f.height * l.x / 100 : l.sur === 'bas' ? f.height : 0) + 'px';
+      st.transform = { gauche: 'rotate(90deg)', droite: 'rotate(-90deg)', haut: 'rotate(180deg)', bas: 'none' }[l.sur];
+      if (gene(z)) t.partir(130);                     // la page a défilé : un bouton arrive dessous, elle s'en va
+    }
+  }
+  function sortirTete(t) {
+    const m = MOMENTS_TETE[t.moment], cadre = document.createElement('div');
+    cadre.className = 'tete-cadre'; cadre.setAttribute('aria-hidden', 'true');
+    t.cadre = cadre; t.noeuds.push(cadre);
+    $('#ecran').appendChild(cadre);
+    const nom = choisirEndroit(t, cadre.getBoundingClientRect());
+    if (!nom) return rangerTete();                    // aucune place libre : pas cette fois
+    const l = t.lieu = m.endroits[nom], surPage = l.sur === 'ancre' || l.sur === 'devant';
+    t.endroit = nom;
+    derniersEndroits[t.moment] = nom; ecrire('bestio-endroits', derniersEndroits);
+    let k = 'mystere';
+    if (!m.logo) { k = melanger(ANIMAUX_TETE.filter((a) => a !== dernierAnimal))[0]; dernierAnimal = k; }
+    if (t.moment === 'curieux') curieuxVenu = true;
+    const coin = document.createElement('div'), boite = document.createElement('div'), pattes = document.createElement('div');
+    coin.className = 'tete-coin'; boite.className = 'tete-boite'; pattes.className = 'tete-pattes';
+    coin.setAttribute('aria-hidden', 'true'); coin.style.setProperty('--cote', l.cote + 'px');
+    boite.innerHTML = '<svg viewBox="0 0 120 100" focusable="false">' + TETES[k][1] + '</svg>';
+    pattes.innerHTML = '<i></i><i></i>'; pattes.style.setProperty('--p', TETES[k][0]);
+    coin.append(boite, pattes);
+    t.coin = coin; t.noeuds.push(coin);
+    (surPage ? $('#ecran') : cadre).appendChild(coin);
+
+    const cachee = l.sur === 'devant' ? 6 : m.haut;
+    const s = boite.firstChild, HAUT = 'translateY(' + cachee + '%)', BAS = 'translateY(102%)';
+    const plus = (f, ms) => t.minuteurs.push(setTimeout(f, ms));
+    const anime = (el, pas, o) => el.animate(pas, Object.assign({ fill: 'both', easing: 'ease-in-out' }, o));
+    const cligne = (...ms) => s.querySelectorAll('.yx').forEach((y) => ms.forEach((d) => y.animate([{ transform: 'none' }, { transform: 'scaleY(.08)' }, { transform: 'none' }], { duration: 190, delay: d })));
+    let part = false;
+    const partir = (ms) => {
+      if (part) return; part = true;
+      anime(s, [{ transform: BAS }], { duration: ms });
+      anime(pattes, [{ opacity: 0, transform: 'translateY(8px)' }], { duration: 160, delay: ms * 0.7 });
+      plus(() => { if (tete === t) rangerTete(); }, ms + 200);
+    };
+    anime(pattes, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 200 });
+    anime(s, [{ transform: BAS }, { transform: HAUT }], { duration: 480, delay: 260, easing: cachee < 10 ? 'cubic-bezier(.3,1.2,.5,1)' : 'cubic-bezier(.3,1.5,.5,1)' });   // rebond plus petit quand la tête sort en entier
+    s.onclick = () => partir(130);
+    t.partir = partir;
+    placerTete();
+    plus(() => partir(320), l.sur === 'devant' ? DEVANT_MS : m.duree);
+
+    if (t.moment === 'coucou') {                      // il cligne, regarde de côté, remue une oreille
+      cligne(1000, 2300);
+      s.querySelectorAll('.re').forEach((r) => r.animate([{ transform: 'none' }, { transform: 'translateX(-5px)', offset: 0.3 }, { transform: 'translateX(-5px)', offset: 0.7 }, { transform: 'none' }], { duration: 900, delay: 1200 }));
+      const o = s.querySelector('.og');
+      if (o) o.animate([{ transform: 'none' }, { transform: 'rotate(-14deg)' }, { transform: 'none' }, { transform: 'rotate(-9deg)' }, { transform: 'none' }], { duration: 420, delay: 1700 });
+    }
+    if (t.moment === 'curieux') cligne(1100, 1900);
+    if (t.moment === 'joie') {                        // deux sauts
+      plus(() => { if (!part) anime(s, [4, 34, 0, 34, 0, 4].map((v) => ({ transform: 'translateY(' + v + '%)' })), { duration: 950 }); }, 850);
+      cligne(2100);
+    }
+    if (t.moment === 'deception') {                   // seulement les yeux, puis il redescend un peu
+      cligne(1200, 1500);
+      plus(() => { if (!part) anime(s, [{ transform: 'translateY(30%)' }, { transform: 'translateY(42%)' }], { duration: 900 }); }, 1300);
+    }
+  }
+
+  // Le logo de l'accueil s'endort après 20 secondes sans toucher, et se réveille au premier toucher.
+  let minuteurSommeil = 0, dort = false, dernierToucher = Date.now();
+  function endormir(dejaEndormi) {
+    const logo = document.querySelector('.accueil-o');
+    if (!logo || !apparitionsPermises() || pageOccupee()) return false;
+    const y = logo.querySelector('.yeux'), titre = logo.parentNode;
+    dort = true;
+    logo.classList.add('dort');                       // suspend le petit frisson et ferme les yeux
+    if (dejaEndormi) return true;                     // l'accueil a été redessiné pendant le sommeil : pas d'animation deux fois
+    y.animate([{ transform: 'none' }, { transform: 'scaleY(.3)', offset: 0.4 }, { transform: 'scaleY(.6)', offset: 0.6 }, { transform: 'scaleY(.14)' }], { duration: 1400, easing: 'ease-in-out' });
+    const bord = logo.getBoundingClientRect().right - titre.getBoundingClientRect().left;
+    [[8, -6, 24], [22, -24, 32]].forEach(([dx, haut, corps], i) => {
+      const z = document.createElement('span'); z.className = 'logo-z'; z.textContent = 'z'; z.setAttribute('aria-hidden', 'true');
+      z.style.cssText = 'left:' + (bord + dx) + 'px;top:' + haut + 'px;font-size:' + corps + 'px';
+      titre.appendChild(z);
+      z.animate([{ opacity: 0, transform: 'translate(-8px,14px)' }, { opacity: 1, offset: 0.4 }, { opacity: 0, transform: 'translate(6px,-14px)' }], { duration: 1700, delay: 1200 + i * 500, iterations: 2, easing: 'ease-in-out' }).onfinish = () => z.remove();
+    });
+    return true;
+  }
+  function reveiller() {
+    if (!dort) return;
+    dort = false;
+    const logo = document.querySelector('.accueil-o'); if (!logo) return;
+    document.querySelectorAll('.logo-z').forEach((z) => z.remove());
+    logo.classList.remove('dort');
+    const y = logo.querySelector('.yeux');
+    y.getAnimations().forEach((a) => a.cancel());
+    y.animate([{ transform: 'scaleY(.14)' }, { transform: 'scaleY(1.35)', offset: 0.4 }, { transform: 'none' }], { duration: 450, easing: 'ease-in-out' });
+  }
+  function armerSommeil() {
+    clearTimeout(minuteurSommeil);
+    if (!document.querySelector('.accueil-o') || !apparitionsPermises()) return;
+    minuteurSommeil = setTimeout(() => endormir(), Math.max(0, SOMMEIL_MS - (Date.now() - dernierToucher)));
+  }
+  function surveillerApparitions() {
+    // Tout changement d'écran passe par #ecran : ce qui était prévu pour l'ancien écran s'arrête aussitôt.
+    new MutationObserver(() => {
+      if (tete && !tete.ancre.isConnected) rangerTete();
+      if (!document.querySelector('.accueil-o')) { clearTimeout(minuteurSommeil); dort = false; }
+    }).observe($('#ecran'), { childList: true });
+    ['pointerdown', 'keydown', 'wheel'].forEach((x) => document.addEventListener(x, () => { dernierToucher = Date.now(); reveiller(); armerSommeil(); if (tete && tete.coin && tete.lieu.sur === 'devant') tete.partir(130); }, { passive: true, capture: true }));
+    ['resize', 'scroll'].forEach((x) => window.addEventListener(x, placerTete, { passive: true }));
+  }
+  // Pour les essais, dans la console : Bestio.apparition('coucou'), 'curieux', 'joie', 'deception' ou 'sommeil', sur l'écran qui va avec.
+  // Pour choisir l'endroit : Bestio.apparition('curieux', 'devant-milieu') ; un nom inconnu donne la liste. Il ne se passe rien si un bouton gêne.
+  // Sans rien entre les parenthèses : dit ce qui est prévu ou en cours.
+  function forcerApparition(moment, endroit) {
+    if (moment === undefined) return tete ? tete.moment + (tete.endroit ? ' · ' + tete.endroit : '') : dort ? 'sommeil' : null;
+    if (moment === 'sommeil') return endormir() ? moment : 'Impossible ici (accueil, sans feuille ouverte, réglage sur Oui)';
+    if (!MOMENTS_TETE[moment]) return 'Moments : ' + Object.keys(MOMENTS_TETE).join(', ') + ', sommeil';
+    if (endroit && !MOMENTS_TETE[moment].endroits[endroit]) return 'Endroits : ' + Object.keys(MOMENTS_TETE[moment].endroits).join(', ');
+    return prevoirTete(moment, 0, endroit) ? moment : 'Impossible ici (mauvais écran, réglage sur Non ou téléphone qui demande moins d’animations)';
+  }
+
   // ================= Démarrage =================
   let SOURCE = '';
   async function demarrer() {
@@ -1854,6 +2085,7 @@
     // le carnet et les options sont dans l'accueil (le menu) : plus d'icônes en haut à droite (29/11/2026)
     $('#btn-vies').onclick = ouvrirVies;
     $('#btn-accueil').onclick = versAccueil;
+    surveillerApparitions();
     try {
       const mode = await chargerDonnees();
       SOURCE = mode === 'json' ? 'fichiers du dossier Données (à jour)' : EN_LIGNE ? 'version en ligne du ' + (window.BESTIO_DATE || '?') : 'copie du ' + (window.BESTIO_DATE || '?') + ' (Jeu/donnees.js)';
@@ -1876,7 +2108,7 @@
   }
 
   // Accès pour les essais (console du navigateur) : Bestio.etat()
-  window.Bestio = { etat: () => JSON.parse(JSON.stringify(S)), especes: () => ESP, reglages: { VIES_MAX, RECHARGE_MIN, PRIX_VIE },
+  window.Bestio = { apparition: forcerApparition, etat: () => JSON.parse(JSON.stringify(S)), especes: () => ESP, reglages: { VIES_MAX, RECHARGE_MIN, PRIX_VIE },
     progression: { tirer, estOuverte, niveau: niveauJoueur, animauxPour, aFaire: ouverturesAFaire, enCours: ouvertureEnCours, restantes: ouverturesRestantes, ceQuOuvre, continentDe, moments: momentsPour } };
   demarrer();
 })();
