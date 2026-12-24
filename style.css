@@ -86,24 +86,24 @@ img { display: block; }
 .pile-btn { display: grid; gap: 10px; }
 
 /* ---------- Le mystère ---------- */
-.mystere-haut { display: flex; justify-content: flex-end; align-items: baseline; margin: 6px 0 6px; }
-.depart { display: inline-flex; align-items: center; gap: 8px; font-family: var(--titre); font-weight: 700; font-size: 17px; color: var(--encre); background: var(--surface); border-radius: 999px; padding: 6px 14px 6px 10px; box-shadow: var(--ombre); margin-bottom: 12px; }
+.mystere-haut { display: flex; justify-content: flex-end; align-items: baseline; margin: 2px 0 2px; }
+.depart { display: inline-flex; align-items: center; gap: 8px; font-family: var(--titre); font-weight: 700; font-size: 17px; color: var(--encre); background: var(--surface); border-radius: 999px; padding: 6px 14px 6px 10px; box-shadow: var(--ombre); margin-bottom: 8px; }
 .depart-pastille { width: 12px; height: 12px; border-radius: 50%; background: var(--g); }
 .mystere-titre { font-family: var(--titre); font-weight: 700; font-size: 22px; margin: 0; }
 .mystere-compte { font-size: 14px; color: var(--encre-douce); font-weight: 600; font-variant-numeric: tabular-nums; }
-.points-jeu { font-size: 13px; color: var(--encre-douce); margin-bottom: 12px; }
+.points-jeu { font-size: 13px; color: var(--encre-douce); margin-bottom: 8px; }
 .points-jeu b { color: var(--encre); }
 
-.progression { display: flex; gap: 6px; margin-bottom: 14px; }
+.progression { display: flex; gap: 6px; margin-bottom: 10px; }
 .point { flex: 1; height: 6px; border-radius: 3px; background: var(--trait); transition: background .3s; }
 .point.lu { background: var(--vert); }
 .point.fait { background: color-mix(in srgb, var(--dore) 35%, var(--trait)); }
 .point.fait.lu { background: var(--dore); }
 .point.vue { outline: 2px solid var(--encre); outline-offset: 2px; }
 
-.carte-indice { background: var(--surface); border-radius: 22px; box-shadow: var(--ombre); padding: 22px 20px 24px; min-height: 230px; display: flex; flex-direction: column; animation: entree .35s ease-out; }
+.carte-indice { background: var(--surface); border-radius: 22px; box-shadow: var(--ombre); padding: 18px 20px 18px; min-height: 200px; display: flex; flex-direction: column; animation: entree .35s ease-out; }
 @keyframes entree { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
-.carte-indice .tete { display: flex; align-items: center; gap: 10px; color: var(--vert); margin-bottom: 14px; }
+.carte-indice .tete { display: flex; align-items: center; gap: 10px; color: var(--vert); margin-bottom: 10px; }
 .carte-indice .tete .rond { flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--vert-clair); display: grid; place-items: center; }
 .carte-indice .tete .nom { font-family: var(--titre); font-weight: 700; font-size: 20px; color: var(--encre); }
 .carte-indice .tete .num { margin-left: auto; font-size: 13px; color: var(--encre-douce); font-weight: 600; }
@@ -112,15 +112,21 @@ img { display: block; }
 .carte-indice.fait .tete, .carte-indice.fait .tete .nom { color: var(--dore); }
 .carte-indice.fait .tete .rond { background: color-mix(in srgb, var(--dore) 18%, transparent); }
 .carte-indice.fait .texte { font-size: 18px; }
-.carte-indice.photo { padding: 16px; }
+.carte-indice.photo { padding: 10px 16px 12px; }
+.carte-indice.photo .tete { margin-bottom: 6px; }
 .cadre-photo { position: relative; border-radius: 14px; overflow: hidden; aspect-ratio: 4 / 3; background: var(--surface-2); }
-.cadre-photo img { width: 100%; height: 100%; object-fit: cover; transition: filter .9s ease, transform .9s ease; }
-/* flou allégé le 02/12/2026 (22px avant : on ne voyait que des taches) */
-.cadre-photo img.floue { filter: blur(7px) saturate(.8); transform: scale(1.15); }
+.cadre-photo img { width: 100%; height: 100%; object-fit: cover; }
 .cadre-photo .mention { position: absolute; left: 10px; bottom: 10px; background: rgba(0, 0, 0, .55); color: #fff; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 999px; }
 .credit { font-size: 11px; color: var(--encre-douce); margin-top: 8px; }
 
-.etiquettes { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 16px; min-height: 32px; }
+/* Les petits mots (24/12/2026) : des repères offerts, à lire ; les étiquettes rondes en dessous sont des boutons. */
+.petits-mots { list-style: none; display: flex; flex-wrap: wrap; gap: 5px 6px; margin: 10px 0 0; padding: 0; }
+.petits-mots li { background: var(--vert-clair); color: var(--encre); border-left: 3px solid var(--vert); border-radius: 4px 8px 8px 4px; padding: 3px 10px 3px 8px; font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+.petits-mots li.arrive { animation: petit-mot .5s ease-out .3s both; }
+@keyframes petit-mot { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .petits-mots li.arrive { animation: none; } }
+
+.etiquettes { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; min-height: 32px; }
 .etiquette { border: 1px solid var(--trait); background: var(--surface); border-radius: 999px; padding: 5px 11px 5px 8px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; color: var(--encre-douce); }
 .etiquette.active { background: var(--vert); border-color: var(--vert); color: var(--sur-vert); }
 .etiquette.fait { border-color: color-mix(in srgb, var(--dore) 50%, transparent); color: var(--dore); }
