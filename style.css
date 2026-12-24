@@ -104,7 +104,7 @@ img { display: block; }
 .carte-indice { background: var(--surface); border-radius: 22px; box-shadow: var(--ombre); padding: 22px 20px 24px; min-height: 230px; display: flex; flex-direction: column; animation: entree .35s ease-out; }
 @keyframes entree { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
 .carte-indice .tete { display: flex; align-items: center; gap: 10px; color: var(--vert); margin-bottom: 14px; }
-.carte-indice .tete .rond { width: 40px; height: 40px; border-radius: 12px; background: var(--vert-clair); display: grid; place-items: center; }
+.carte-indice .tete .rond { flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--vert-clair); display: grid; place-items: center; }
 .carte-indice .tete .nom { font-family: var(--titre); font-weight: 700; font-size: 20px; color: var(--encre); }
 .carte-indice .tete .num { margin-left: auto; font-size: 13px; color: var(--encre-douce); font-weight: 600; }
 .carte-indice .texte { font-size: 20px; line-height: 1.45; margin: 0; }
@@ -215,9 +215,6 @@ img { display: block; }
 .carnet-tete { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 0 4px; }
 .carnet-tete h2 { font-family: var(--titre); font-size: 24px; margin: 0; }
 .carnet-compte { font-weight: 700; color: var(--vert); }
-.carnet-raretes { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--encre-douce); margin: 4px 0 14px; }
-.carnet-raretes span { display: inline-flex; align-items: center; gap: 5px; }
-.carnet-raretes i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 .barre { height: 6px; background: var(--trait); border-radius: 3px; overflow: hidden; margin-bottom: 14px; }
 .barre div { height: 100%; background: var(--vert); border-radius: 3px; }
 .grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
@@ -524,3 +521,30 @@ body.en-ouverture { overflow: hidden; }
 .aide-lignes { list-style: none; margin: 14px 0 22px; padding: 0; display: grid; gap: 14px; }
 .aide-lignes li { display: flex; align-items: flex-start; gap: 12px; font-size: 16px; line-height: 1.4; }
 .aide-lignes .ico { color: var(--vert); }
+
+/* ---------- La flèche « il y a une suite plus bas » (23/12/2026), fins de rencontre ---------- */
+.fleche-suite { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; justify-content: center; padding: 36px 0 calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--fond) 75%); pointer-events: none; transition: opacity .25s; }
+.fleche-suite button { width: 48px; height: 48px; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--vert); color: var(--sur-vert); box-shadow: var(--ombre-haute); pointer-events: auto; animation: fleche-descend 1.8s ease-in-out infinite; }
+.fleche-suite .ico { stroke-width: 2.2; }
+.fleche-suite.cachee { opacity: 0; }
+.fleche-suite.cachee button { pointer-events: none; animation: none; }
+@keyframes fleche-descend { 0%, 55%, 100% { transform: none; } 75% { transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .fleche-suite button { animation: none; } }
+
+/* ---------- Les filtres du carnet (23/12/2026) ---------- */
+.carnet-filtres { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 16px; }
+.segment.trois { grid-template-columns: repeat(3, 1fr); background: var(--trait); }
+.segment.trois button { padding: 11px 4px; color: var(--encre); }
+.segment.trois button.actif { background: var(--vert); color: var(--sur-vert); }
+.pastilles { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px; scrollbar-width: none; }
+.pastilles::-webkit-scrollbar { display: none; }
+.pastilles button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 14px; border: 1.5px solid var(--trait); border-radius: 999px; background: var(--surface); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.pastilles.petites button { padding: 8px 12px; font-size: 13px; }
+.pastilles b { color: var(--encre-douce); font-weight: 600; font-variant-numeric: tabular-nums; }
+.pastilles button[aria-pressed=true] { border-color: var(--vert); background: var(--vert-clair); }
+.pastilles button[aria-pressed=true] b { color: var(--vert); }
+.pastilles i { width: 11px; height: 11px; border-radius: 3px; background: #fff; border: 1px solid var(--encre-douce); }
+.pastilles i.rare { background: var(--rare); border-color: transparent; }
+.pastilles i.epique { background: var(--epique); border-color: transparent; }
+.pastilles i.legendaire { background: var(--legendaire); border-color: transparent; }
+.carnet-vide { text-align: center; padding: 36px 10px; color: var(--encre-douce); }

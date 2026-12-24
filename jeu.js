@@ -24,7 +24,7 @@
   // Tirage selon la rareté (29/11/2026) : une rare sort rarement. Poids d'une espèce dans le tirage :
   const POIDS_TIRAGE = { commun: 1, rare: 0.45, epique: 0.2, legendaire: 0.07 };
   const GARANTIE_RARE = 8;                            // au plus 8 mystères de suite sans Rare (ou mieux) : le 8e en sera une
-  const VERSION = '0.10 · 23/12/2026';                 // affichée dans les options ; 5 touchers rapides = vies illimitées (code de triche pour les essais)
+  const VERSION = '0.11.1 · 24/12/2026';                 // affichée dans les options ; 5 touchers rapides = vies illimitées (code de triche pour les essais)
                                                       // à changer avec : python Outils\changer_version.py 0.4
   // La progression (22/12/2026, choix d'Aubin) : le niveau vient du nombre d'animaux trouvés.
   // Lieu par lieu (23/12/2026, choix d'Aubin) : un lieu s'ouvre à mi-chemin du niveau, une famille au passage au niveau suivant.
@@ -98,6 +98,7 @@
     options: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     oeil: '<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>',
     partager: '<circle cx="17.5" cy="5.5" r="2.5"/><circle cx="6.5" cy="12" r="2.5"/><circle cx="17.5" cy="18.5" r="2.5"/><path d="M8.7 10.7l6.6-3.9M8.7 13.3l6.6 3.9"/>',
+    bas: '<path d="M12 4.5v14M6 12.8l6 6 6-6"/>',
     retour: '<path d="M9 5L3 11l6 6"/><path d="M3 11h11a6 6 0 0 1 0 12h-2"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
     tourner: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/>'
@@ -106,7 +107,7 @@
   function ico(nom, cls) { return '<svg class="ico ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICONES[nom] || ICONES.fait) + '</svg>'; }
 
   // ================= Sauvegarde (clés propres à Bestio) =================
-  const CLES = { carnet: 'bestio-carnet', points: 'bestio-points', theme: 'bestio-theme', partie: 'bestio-partie', attente: 'bestio-attente', compteur: 'bestio-compteur', nouveau: 'bestio-nouveau', dernier: 'bestio-dernier', vies: 'bestio-vies', illimite: 'bestio-illimite', sansRare: 'bestio-sans-rare', lieux: 'bestio-lieux', ou: 'bestio-ou', quoi: 'bestio-quoi', ouverts: 'bestio-ouverts', etoiles: 'bestio-etoiles', aide: 'bestio-aide' };
+  const CLES = { carnet: 'bestio-carnet', points: 'bestio-points', theme: 'bestio-theme', partie: 'bestio-partie', attente: 'bestio-attente', compteur: 'bestio-compteur', nouveau: 'bestio-nouveau', dernier: 'bestio-dernier', vies: 'bestio-vies', illimite: 'bestio-illimite', sansRare: 'bestio-sans-rare', lieux: 'bestio-lieux', ou: 'bestio-ou', quoi: 'bestio-quoi', ouverts: 'bestio-ouverts', etoiles: 'bestio-etoiles', aide: 'bestio-aide', filtre: 'bestio-filtre-carnet' };
   function lire(cle, defaut) { try { const v = localStorage.getItem(cle); return v === null ? defaut : JSON.parse(v); } catch (e) { return defaut; } }
   function ecrire(cle, val) { try { localStorage.setItem(cle, JSON.stringify(val)); } catch (e) { /* stockage indisponible : on joue sans sauvegarde */ } }
 
@@ -127,9 +128,11 @@
     quoi: lire(CLES.quoi, 'tout'),        // « Qui » (23/12/2026) : { sauf, choix: [familles ou 'g:<grand groupe>'] } ; avant : 'tout', 'g:…' ou 'f:…'
     ouverts: lire(CLES.ouverts, null),    // { familles, lieux (dans l'ordre d'ouverture), faites: nombre de moments déjà utilisés, propose: ce qui est proposé en ce moment }
     etoiles: lire(CLES.etoiles, {}),      // famille du joueur -> meilleur nombre d'étoiles atteint
-    aide: lire(CLES.aide, false)          // l'explication du premier lancement a été vue (ou n'a plus lieu d'être)
+    aide: lire(CLES.aide, false),         // l'explication du premier lancement a été vue (ou n'a plus lieu d'être)
+    filtre: lire(CLES.filtre, null)      // filtres du carnet (23/12/2026) : { etat: 'vus' | 'manque' | 'tous', groupe, famille, rarete }
   };
   if (!Array.isArray(S.lieux)) S.lieux = [];
+  if (!S.filtre || typeof S.filtre !== 'object') S.filtre = {};
   if (!S.vies || typeof S.vies.n !== 'number') S.vies = { n: VIES_MAX, depuis: Date.now() };
   function sauver() { for (const k in CLES) ecrire(CLES[k], S[k]); }
 
@@ -637,7 +640,11 @@
       ESP.filter((x) => x.groupe === e.groupe && x.territoire === e.territoire),   // même groupe et même région d'abord
       ESP.filter((x) => x.groupe === e.groupe)   // le groupe est donné au départ : jamais de choix hors groupe
     ]);
-    for (const p of paliers) {
+    // D'abord des noms du même genre que la réponse (23/12/2026) : sinon « il » ou « elle », dans les indices, élimine les autres.
+    // S'il en manque (rare), on complète comme avant ; famille choisie : on reste d'abord dans la famille.
+    const memeGenre = paliers.map((p) => p.filter((x) => x.feminin === e.feminin));
+    if (fam) memeGenre.splice(4, 0, fam);
+    for (const p of memeGenre.concat(paliers)) {
       for (const x of melanger(p)) {
         if (res.length >= combien) return res;
         if (!pris.has(x.id)) { pris.add(x.id); res.push(x.id); }
@@ -779,7 +786,7 @@
       S.carnet[e.id] = {
         etat: 'trouve', date: new Date().toISOString(), mode: mode, points: pts,
         indicesLus: p.lus, indicesTotal: nbIndices(e),
-        gagnant: derniere ? derniere.nom : ''
+        gagnant: derniere ? libelleCarnet(derniere) : ''
       };
       pointsAffiches = S.points;                 // l'en-tête garde l'ancien total jusqu'à l'ouverture de la carte
       S.points += pts; S.nouveau = e.id; resultat.points = pts;
@@ -826,6 +833,9 @@
 
   // ================= Écran : le mystère (1B) =================
   function libelleEtape(s) { return s.indice === 'fait' ? 'Fait étonnant' : s.nom; }
+  // Dans la piste, l'animal parle (« Ma vie ») ; hors de la piste (carnet, fiche), le jeu parle de lui (« Sa vie ») (24/12/2026).
+  const NOMS_CARNET = { ou: 'Où et quand', vie: 'Sa vie', repas: 'Ses repas', taille: 'Sa taille', allure: 'Son allure', trace: 'Sa trace', signe: 'Son signe', sosie: 'Ses sosies', photo: 'Sa photo' };
+  function libelleCarnet(s) { return NOMS_CARNET[s.indice] || libelleEtape(s); }
 
   // L'annonce (02/12/2026, demandée par Aubin) : avant le premier indice, une pleine page dit le groupe et le lieu.
   const ANNONCE_MS = 2800;                            // durée de l'annonce avant le premier indice
@@ -872,7 +882,7 @@
     if (s.indice === 'photo') {
       const floue = !p.nette;
       corps = '<div class="carte-indice photo" data-cle="' + p.vue + '-' + floue + '">' +
-        '<div class="tete"><span class="rond">' + ico('photo') + '</span><span class="nom">Sa photo</span><span class="num">' + (p.vue + 1) + '/' + total + '</span></div>' +
+        '<div class="tete"><span class="rond">' + ico('photo') + '</span><span class="nom">Ma photo</span><span class="num">' + (p.vue + 1) + '/' + total + '</span></div>' +
         '<div class="cadre-photo"><img src="' + esc(e.photo) + '" alt="Photo de l’animal à trouver" class="' + (floue ? 'floue' : '') + '" draggable="false">' +
         '<span class="mention">' + (e.photoProvisoire ? 'Photo à venir · silhouette' : e.photoSilhouette ? 'Silhouette' : floue ? 'Floue' : 'Nette') + '</span></div></div>';
     } else {
@@ -1028,15 +1038,15 @@
 
   // ================= Écran : raté (règle B) =================
   function indicesNonLus(e, lus) { return e.piste.slice(lus).filter((s) => s.indice !== 'photo'); }
-  function miniIndice(s, cls) {
-    return '<div class="mini-indice ' + (s.indice === 'fait' ? 'fait ' : '') + (cls || '') + '"><div class="t">' + ico(s.indice, 'petit') + esc(libelleEtape(s)) + '</div><p>' + esc(s.texte) + '</p></div>';
+  function miniIndice(s, cls, nom) {
+    return '<div class="mini-indice ' + (s.indice === 'fait' ? 'fait ' : '') + (cls || '') + '">' + (nom === '' ? '' : '<div class="t">' + ico(s.indice, 'petit') + esc(nom || libelleEtape(s)) + '</div>') + '<p>' + esc(s.texte) + '</p></div>';
   }
 
   function blocApprendre(e, lus, dejaMontre) {
     const nonLus = indicesNonLus(e, lus).filter((s) => s.indice !== 'signe' && s.texte !== dejaMontre);
     const signe = e.piste.find((s) => s.indice === 'signe');
     return '<div class="section-titre">' + ico('signe') + 'Son signe</div>' +
-      '<div class="liste-indices">' + (signe ? miniIndice(signe, 'signe') : '') + '</div>' +
+      '<div class="liste-indices">' + (signe ? miniIndice(signe, 'signe', '') : '') + '</div>' +
       '<div class="section-titre">' + ico('fait') + 'Ce que vous n’avez pas lu</div>' +
       '<div class="liste-indices">' + (nonLus.length ? nonLus.map((s) => miniIndice(s)).join('') : '<p class="rien">Vous avez tout lu : rien ne vous a échappé.</p>') + '</div>';
   }
@@ -1055,6 +1065,7 @@
     $('#btn-voir-carnet').onclick = afficherCarnet;
     $('#btn-fin-accueil').onclick = versAccueil;
     window.scrollTo({ top: 0 });
+    flecheSuite();
   }
 
   // ================= La carte d'espèce =================
@@ -1251,8 +1262,10 @@
   function faitManque(e, lus) {
     const nonLu = e.piste.slice(lus).find((s) => s.indice === 'fait');
     if (nonLu) return nonLu.texte;
-    const lusTextes = e.piste.slice(0, lus).map((s) => s.texte);
-    return e.faits.find((f) => !lusTextes.includes(f)) || null;
+    // On compare le niveau du fait, pas ses mots : la piste le dit en « je », la fiche de Myriade à la 3e personne (24/12/2026).
+    const dejaLus = e.piste.slice(0, lus).filter((s) => s.indice === 'fait').map((s) => s.niveau);
+    const reste = ['bronze', 'argent', 'or'].filter((n) => !dejaLus.includes(n) && e.fiche['etonnant_' + n]);
+    return reste.length ? e.fiche['etonnant_' + reste[0]] : null;
   }
 
   // ================= Partager (22/12/2026) =================
@@ -1280,6 +1293,32 @@
     return ok;
   }
 
+  // La petite flèche en bas de l'écran (23/12/2026, demandée par Aubin) : elle montre qu'il y a une suite plus bas.
+  // La toucher descend d'un écran ; elle s'efface dès qu'on est descendu un peu, ou s'il n'y a rien à voir dessous.
+  function flecheSuite() {
+    const boite = document.createElement('div');
+    boite.className = 'fleche-suite cachee';
+    boite.innerHTML = '<button aria-label="Voir la suite">' + ico('bas') + '</button>';
+    $('#ecran').appendChild(boite);
+    const calme = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    boite.firstChild.onclick = () => window.scrollBy({ top: window.innerHeight * 0.7, behavior: calme ? 'auto' : 'smooth' });
+    let guet = null;
+    const voir = () => {
+      if (!boite.isConnected) {                      // on a changé d'écran : la flèche est partie avec lui
+        ['scroll', 'resize'].forEach((x) => window.removeEventListener(x, voir));
+        if (guet) guet.disconnect();
+        return;
+      }
+      const reste = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+      const cachee = window.scrollY > 40 || reste < 60;
+      boite.classList.toggle('cachee', cachee);
+      boite.firstChild.tabIndex = cachee ? -1 : 0;
+    };
+    ['scroll', 'resize'].forEach((x) => window.addEventListener(x, voir, { passive: true }));
+    if (window.ResizeObserver) { guet = new ResizeObserver(voir); guet.observe($('#app')); }   // la page grandit (photo, niveau)
+    voir();
+  }
+
   function afficherTrouve(r) {
     const e = PAR_ID[r.id], c = S.carnet[e.id];
     const fait = faitManque(e, r.lus);
@@ -1299,6 +1338,7 @@
     $('#btn-voir-fiche').onclick = () => afficherFiche(e, () => afficherTrouve(r));
     window.scrollTo({ top: 0 });
     avancerNiveau(r);
+    flecheSuite();
   }
 
   // ================= Le niveau à l'écran et le moment d'ouverture (22/12/2026) =================
@@ -1572,33 +1612,80 @@
   }
 
   // ================= Écran : le carnet =================
+  // Les filtres (23/12/2026, demandés par Aubin ; pastilles de la maquette C1 du 30/11/2026) : l'état, puis le grand groupe,
+  // sa famille et la rareté. On arrive sur « Rencontrés » ; le dernier choix est gardé.
+  const ETATS_CARNET = { vus: 'Rencontrés', manque: 'À trouver', tous: 'Tous' };
+  function filtreCarnet() {
+    const f = S.filtre;
+    if (!ETATS_CARNET[f.etat]) f.etat = 'vus';
+    if (!GROUPES[f.groupe]) f.groupe = '';
+    if (!FAMILLES[f.famille] || FAMILLES[f.famille].groupe !== f.groupe) f.famille = '';
+    if (!RARETES[f.rarete]) f.rarete = '';
+    return f;
+  }
+  // sauf : le filtre à oublier, pour compter ce que donnerait chacune de ses pastilles
+  function animauxDuCarnet(sauf) {
+    const f = Object.assign({}, filtreCarnet()); [].concat(sauf || []).forEach((k) => { f[k] = k === 'etat' ? 'tous' : ''; });
+    return ESP.filter((e) => (f.etat === 'tous' || (f.etat === 'vus' ? !!S.carnet[e.id] : !estTrouvee(e))) &&
+      (!f.groupe || e.groupe === f.groupe) && (!f.famille || e.fj === f.famille) && (!f.rarete || e.rarete === f.rarete));
+  }
+  function htmlCase(e) {
+    const c = S.carnet[e.id];
+    if (c && c.etat === 'trouve') {
+      return '<button class="case trouvee ' + e.rarete + '" data-id="' + e.id + '"><span class="num">' + String(e.n).padStart(3, '0') + '</span>' +
+        (S.nouveau === e.id ? '<span class="nouveau">Nouveau</span>' : '') +
+        '<span class="ph"><img src="' + esc(e.mini) + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=\'' + esc(e.photo) + '\'"></span><span class="nm">' + esc(e.nom) + '</span></button>';
+    }
+    return '<button class="case ' + (c ? 'vue' : '') + '" data-id="' + e.id + '"><span class="num">' + String(e.n).padStart(3, '0') + '</span>' +
+      '<span class="sil">' + (e.silhouette ? '<img src="' + esc(e.silhouette) + '" alt="" loading="lazy">' : '') + '</span>' +
+      (c ? '<span class="oeil">' + ico('oeil', 'petit') + 'vue</span>' : '') + '</button>';
+  }
   function afficherCarnet() {
     fermerFeuille();
-    const trouvees = ESP.filter((e) => S.carnet[e.id] && S.carnet[e.id].etat === 'trouve');
-    const parRar = (r) => trouvees.filter((e) => e.rarete === r).length + '/' + ESP.filter((e) => e.rarete === r).length;
-    const cases = ESP.map((e) => {
-      const c = S.carnet[e.id];
-      if (c && c.etat === 'trouve') {
-        return '<button class="case trouvee ' + e.rarete + '" data-id="' + e.id + '"><span class="num">' + String(e.n).padStart(3, '0') + '</span>' +
-          (S.nouveau === e.id ? '<span class="nouveau">Nouveau</span>' : '') +
-          '<span class="ph"><img src="' + esc(e.mini) + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=\'' + esc(e.photo) + '\'"></span><span class="nm">' + esc(e.nom) + '</span></button>';
-      }
-      return '<button class="case ' + (c ? 'vue' : '') + '" data-id="' + e.id + '"><span class="num">' + String(e.n).padStart(3, '0') + '</span>' +
-        '<span class="sil">' + (e.silhouette ? '<img src="' + esc(e.silhouette) + '" alt="" loading="lazy">' : '') + '</span>' +
-        (c ? '<span class="oeil">' + ico('oeil', 'petit') + 'vue</span>' : '') + '</button>';
-    }).join('');
+    const nT = nbTrouvesDuJeu();
     $('#ecran').innerHTML =
-      '<div class="carnet-tete"><h2>Mon carnet</h2><span class="carnet-compte">' + trouvees.length + ' / ' + ESP.length + '</span></div>' +
-      '<div class="carnet-raretes"><span><i style="background:#fff;border:1px solid var(--trait)"></i>Communes ' + parRar('commun') + '</span>' +
-      '<span><i style="background:var(--rare)"></i>Rares ' + parRar('rare') + '</span><span><i style="background:var(--epique)"></i>Épiques ' + parRar('epique') + '</span>' +
-      '<span><i style="background:var(--legendaire)"></i>Légendaires ' + parRar('legendaire') + '</span></div>' +
-      '<div class="barre"><div style="width:' + (100 * trouvees.length / ESP.length) + '%"></div></div>' +
-      '<div class="grille">' + cases + '</div>' +
+      '<div class="carnet-tete"><h2>Mon carnet</h2><span class="carnet-compte">' + nT + ' / ' + ESP.length + '</span></div>' +
+      '<div class="barre"><div style="width:' + (100 * nT / ESP.length) + '%"></div></div>' +
+      '<div class="carnet-filtres"></div><div class="carnet-liste"></div>' +
       '<div class="actions-fin pile-btn"><button class="btn btn-plein" id="btn-jouer">' + 'Nouvelle rencontre' + '</button><button class="btn btn-lien" id="btn-carnet-accueil">Accueil</button></div>';
-    document.querySelectorAll('.case').forEach((b) => { b.onclick = () => ouvrirCase(PAR_ID[b.dataset.id]); });
     $('#btn-jouer').onclick = nouveauMystere;
     $('#btn-carnet-accueil').onclick = versAccueil;
+    dessinerCarnet();
     window.scrollTo({ top: 0 });
+  }
+  function nbTrouvesDuJeu() { return ESP.filter(estTrouvee).length; }
+  function dessinerCarnet() {
+    const f = filtreCarnet(), boite = $('.carnet-filtres'), glisse = [...boite.querySelectorAll('.pastilles')].map((x) => x.scrollLeft);
+    const bouton = (cle, val, nom, n, cls) => '<button data-f="' + cle + '" data-v="' + val + '" class="' + (cls || '') + '" aria-pressed="' + (f[cle] === val) + '">' + nom + (n === null ? '' : ' <b>' + n + '</b>') + '</button>';
+    const sansFam = animauxDuCarnet(['groupe', 'famille']), duGroupe = animauxDuCarnet('famille'), sansRar = animauxDuCarnet('rarete');
+    const fams = f.groupe ? Object.keys(FAMILLES).filter((k) => FAMILLES[k].groupe === f.groupe && (k === f.famille || duGroupe.some((e) => e.fj === k))) : [];
+    boite.innerHTML =
+      '<div class="segment trois" role="group" aria-label="Quels animaux">' + Object.keys(ETATS_CARNET).map((k) => bouton('etat', k, ETATS_CARNET[k], null, f.etat === k ? 'actif' : '')).join('') + '</div>' +
+      '<div class="pastilles" role="group" aria-label="Grand groupe">' + bouton('groupe', '', 'Tous les groupes', sansFam.length) +
+        Object.keys(GROUPES).filter((g) => ESP.some((e) => e.groupe === g)).map((g) => bouton('groupe', g, GROUPES[g].nom + 's', sansFam.filter((e) => e.groupe === g).length)).join('') + '</div>' +
+      (fams.length ? '<div class="pastilles petites" role="group" aria-label="Famille">' + bouton('famille', '', 'Toutes', duGroupe.length) + fams.map((k) => bouton('famille', k, esc(FAMILLES[k].nom), duGroupe.filter((e) => e.fj === k).length)).join('') + '</div>' : '') +
+      '<div class="pastilles petites" role="group" aria-label="Rareté">' + [['commun', 'Communs'], ['rare', 'Rares'], ['epique', 'Épiques'], ['legendaire', 'Légendaires']]
+        .map((x) => bouton('rarete', x[0], '<i class="' + x[0] + '"></i>' + x[1], sansRar.filter((e) => e.rarete === x[0]).length)).join('') + '</div>';
+    boite.querySelectorAll('.pastilles').forEach((x, i) => { x.scrollLeft = glisse[i] || 0; });
+    boite.querySelectorAll('[data-f]').forEach((b) => {
+      b.onclick = () => {
+        const cle = b.dataset.f, v = b.dataset.v;
+        f[cle] = f[cle] === v && cle !== 'etat' ? '' : v;      // toucher une pastille allumée l'éteint
+        if (cle === 'groupe') f.famille = '';
+        sauver(); dessinerCarnet();
+        const ici = document.querySelector('.carnet-filtres [data-f="' + cle + '"][data-v="' + v + '"]');
+        if (ici) { ici.focus({ preventScroll: true }); const p = ici.closest('.pastilles'); if (p) p.scrollLeft = Math.max(0, ici.offsetLeft - p.offsetLeft - 40); }
+      };
+    });
+    const liste = animauxDuCarnet();
+    // « Rencontrés » : le dernier rencontré d'abord ; sinon, l'ordre des numéros
+    if (f.etat === 'vus') liste.sort((a, b) => String(S.carnet[b.id].date || '').localeCompare(String(S.carnet[a.id].date || '')) || a.n - b.n);
+    const precis = f.groupe || f.rarete;
+    $('.carnet-liste').innerHTML = liste.length ? '<div class="grille">' + liste.map(htmlCase).join('') + '</div>'
+      : '<div class="carnet-vide"><p>' + (f.etat === 'vus' ? (precis ? 'Aucun animal rencontré avec ces filtres.' : 'Aucun animal rencontré pour l’instant.') : precis ? 'Aucun animal avec ces filtres.' : 'Tout est trouvé !') + '</p>' +
+        (precis ? '<button class="btn btn-lien" id="btn-sans-filtre">Enlever les filtres</button>' : '') + '</div>';
+    if ($('#btn-sans-filtre')) $('#btn-sans-filtre').onclick = () => { f.groupe = f.famille = f.rarete = ''; sauver(); dessinerCarnet(); };
+    document.querySelectorAll('.case').forEach((b) => { b.onclick = () => ouvrirCase(PAR_ID[b.dataset.id]); });
   }
 
   function ouvrirCase(e) {
@@ -1681,7 +1768,7 @@
         e.faits.map((x) => '<div class="mini-indice fait"><p>' + esc(x) + '</p></div>').join('') + '</div>' : '') +
 
       '<div class="section-titre">' + ico('carnet') + 'Sa piste d’indices</div><div class="liste-indices">' +
-      ORDRE_FICHE.filter((k) => parIndice[k]).map((k) => miniIndice(parIndice[k], k === 'signe' ? 'signe' : '')).join('') + '</div>' +
+      ORDRE_FICHE.filter((k) => parIndice[k]).map((k) => miniIndice(parIndice[k], k === 'signe' ? 'signe' : '', libelleCarnet(parIndice[k]))).join('') + '</div>' +
 
       '<div class="section-titre">' + ico('tourner') + 'Ma trace</div><div class="fiche-bloc">' +
       ligneFiche('Trouvée le', dateCourte(c.date)) + ligneFiche('Indices lus', c.indicesLus ? c.indicesLus + ' sur ' + (c.indicesTotal || nbIndices(e)) : '') +
@@ -1733,7 +1820,7 @@
         if (!arme) { arme = true; return dessiner(); }
         S.carnet = {}; S.points = 0; S.partie = null; S.attente = {}; S.compteur = 0; S.nouveau = null; S.dernier = null; S.sansRare = 0;
         S.ouverts = null; S.etoiles = {}; lireProgression();             // carnet et compteur déjà vides : le vrai départ, pas la reprise d'un ancien joueur
-        S.lieux = []; S.ou = { sauf: true, choix: [] }; S.quoi = { sauf: true, choix: [] };
+        S.filtre = {}; S.lieux = []; S.ou = { sauf: true, choix: [] }; S.quoi = { sauf: true, choix: [] };
         S.aide = true;                                                // l'explication du premier lancement ne revient pas
         S.vies = { n: VIES_MAX, depuis: Date.now() };
         sauver(); majEntete(); fermerFeuille('options'); afficherAccueil();
