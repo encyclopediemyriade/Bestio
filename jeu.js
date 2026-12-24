@@ -24,7 +24,7 @@
   // Tirage selon la rareté (29/11/2026) : une rare sort rarement. Poids d'une espèce dans le tirage :
   const POIDS_TIRAGE = { commun: 1, rare: 0.45, epique: 0.2, legendaire: 0.07 };
   const GARANTIE_RARE = 8;                            // au plus 8 mystères de suite sans Rare (ou mieux) : le 8e en sera une
-  const VERSION = '0.13 · 24/12/2026';                 // affichée dans les options ; 5 touchers rapides = vies illimitées (code de triche pour les essais)
+  const VERSION = '0.14 · 24/12/2026';                 // affichée dans les options ; 5 touchers rapides = vies illimitées (code de triche pour les essais)
                                                       // à changer avec : python Outils\changer_version.py 0.4
   // La progression (22/12/2026, choix d'Aubin) : le niveau vient du nombre d'animaux trouvés.
   // Lieu par lieu (23/12/2026, choix d'Aubin) : un lieu s'ouvre à mi-chemin du niveau, une famille au passage au niveau suivant.
@@ -53,8 +53,6 @@
   const CHANCE_TETE = 1 / 6;                          // le coucou (à chaque arrivée sur l'accueil) et le curieux (une fois par rencontre)
   const CHANCE_REACTION = 1 / 3;                      // la joie ou la déception, à la fin d'une rencontre
   const SOMMEIL_MS = 20000;                           // sans rien toucher sur l'accueil, le logo s'endort
-  // Les petits mots (24/12/2026, choix d'Aubin) : le premier arrive avec le 2e indice lu, le deuxième avec le 4e. Gratuits, ils restent jusqu'à la fin.
-  const RANGS_PETITS_MOTS = [2, 4];
   const TERRITOIRE = 'des Alpes';                    // le lot 1 ; le mystère du jour par territoire viendra à l'étape 4
   const GROUPES = {
     Mammiferes: { nom: 'Mammifère', depart: 'Un mammifère', les: 'Les mammifères', tous: 'Tous les mammifères', couleur: '#A4532E' },
@@ -335,7 +333,6 @@
         piste: p.piste,
         sosies: (f.sosies || '').split(';').map((s) => s.trim()).filter(Boolean),
         reperes: [f.repere_1, f.repere_2, f.repere_3].filter(Boolean),   // la carte et la fiche du carnet
-        petitsMots: (window.BESTIO_PETITS_MOTS || {})[p.id] || [],       // pendant la recherche : les repères, sans ceux qui donnent la réponse (Données/petits_mots.csv)
         territoire: p.territoire || TERRITOIRE,
         lieu: lieuDe(p.territoire || TERRITOIRE),        // le lieu à ouvrir (menu « Où »)
         photo: base + photo,
@@ -492,7 +489,7 @@
   // ================= Règles =================
   // Points (décidé par Aubin le 29/11/2026) : 8 points si l'on trouve au 1er indice, 1 de moins par indice lu,
   // puis toujours 1 point à partir du 8e indice. Tous les indices comptent, faits étonnants et photo compris.
-  // Les petits mots ne coûtent rien. Le tout est multiplié par la façon de répondre (choisir ×1, écrire ×2 ; 20/12/2026).
+  // Le tout est multiplié par la façon de répondre (choisir ×1, écrire ×2 ; 20/12/2026).
   const POINTS_DEPART = 8;
   function nbIndices(e) { return e.piste.length; }
   function indicesRestants(e, lus) { return nbIndices(e) - lus; }
@@ -876,7 +873,6 @@
     window.scrollTo({ top: 0 });
   }
 
-  let motsVus = { numero: 0, nb: 0 };                 // petits mots déjà montrés dans la rencontre en cours
   function afficherMystere() {
     const p = S.partie; if (!p) return nouveauMystere();
     const e = PAR_ID[p.id]; if (!e) { S.partie = null; return nouveauMystere(); }
@@ -899,12 +895,6 @@
         '<p class="texte">' + esc(s.texte) + '</p></div>';
     }
 
-    // Les petits mots suivent les indices lus, pas celui qu'on revoit. Seul celui qui vient d'arriver est animé.
-    const nbMots = RANGS_PETITS_MOTS.filter((r) => p.lus >= r).length;
-    const dejaVus = motsVus.numero === p.numero ? motsVus.nb : 0;
-    const petitsMots = e.petitsMots.slice(0, nbMots).map((m, i) => '<li' + (i >= dejaVus ? ' class="arrive"' : '') + '>' + esc(m) + '</li>').join('');
-    motsVus = { numero: p.numero, nb: nbMots };
-
     const points = e.piste.map((x, i) => '<span class="point ' + (x.indice === 'fait' ? 'fait ' : '') + (i < p.lus ? 'lu ' : '') + (i === p.vue && p.lus > 1 ? 'vue' : '') + '"></span>').join('');
     const etiquettes = e.piste.slice(0, p.lus).map((x, i) =>
       '<button class="etiquette ' + (x.indice === 'fait' ? 'fait ' : '') + (i === p.vue ? 'active' : '') + '" data-vue="' + i + '">' + ico(x.indice, 'petit') + esc(libelleEtape(x)) + '</button>').join('');
@@ -915,9 +905,8 @@
       '<div class="progression" aria-hidden="true">' + points + '</div>' +
       '<div class="points-jeu">Rencontre n° ' + p.numero + ' · encore <b>' + restants + '</b> indice' + (restants > 1 ? 's' : '') + ' à lire · jusqu’à <b>' + pointsPour(e, p.lus, 'ecrire') + ' pts</b> en l’écrivant</div>' +
       corps +
-      (petitsMots ? '<ul class="petits-mots" aria-label="Petits mots">' + petitsMots + '</ul>' : '') +
       '<div class="etiquettes">' + etiquettes + '</div>' +
-      (p.lus === 2 ? '<p class="aide-revoir">Touchez un indice déjà lu pour le revoir.</p>' : '') +
+      (p.lus > 1 ? '<p class="aide-revoir">Touchez un indice déjà lu pour le revoir.</p>' : '') +
       // Boutons inversés (20/12/2026, demandé par Aubin) : « Je sais ! » à gauche, « Indice suivant » à droite.
       '<div class="rangee-btn"><button class="btn btn-plein" id="btn-sais">Je sais !</button>' +
       '<button class="btn btn-doux" id="btn-suivant" ' + (derniere ? 'disabled' : '') + '>' + libSuivant + '</button></div>';
