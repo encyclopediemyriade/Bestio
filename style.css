@@ -567,6 +567,18 @@ body.en-ouverture { overflow: hidden; }
 .accueil-o.dort .yeux { transform: scaleY(.14); }
 .logo-z { position: absolute; line-height: 1; color: var(--encre-douce); opacity: 0; letter-spacing: 0; pointer-events: none; }
 
+/* ===== Répondre : retour, « Presque ! », signaler une erreur (25/12/2026) ===== */
+.retour-etape { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: -8px 0 6px -8px; padding: 6px 10px 6px 8px; border: 0; border-radius: 10px; background: none; color: var(--encre-douce); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.retour-etape:hover { color: var(--vert); }
+.modes .mode { width: 100%; }
+.sans-retour { margin: 4px 0 0 17px; font-size: 12px; color: var(--encre-douce); }
+.presque-signe { margin: 0 0 14px; }
+.presque-signe .mini-indice { background: var(--surface-2); }
+.suggestions-suite { margin: -4px 0 12px; font-size: 13px; color: var(--encre-douce); }
+.fin-tete .vie-sauve { color: var(--vert); background: var(--vert-clair); }
+.signaler { margin: 14px 0 0; text-align: center; font-size: 13px; }
+.signaler a { display: inline-block; padding: 10px; color: var(--encre-douce); }
+
 /* ===== Écrans courts (24/12/2026) : la page d'un indice se resserre pour garder « Je sais ! » dans l'écran ===== */
 @media (max-height: 740px) {
   .depart { margin-bottom: 8px; padding-top: 4px; padding-bottom: 4px; font-size: 16px; line-height: 1.3; }
